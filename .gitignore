@@ -44,4 +44,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Chặn mọi .sql theo mặc định (tránh lỡ commit dump/export nhạy cảm)...
 *.sql
+# ...nhưng CHO PHÉP migration schema vào repo để audit được (RED-150)
+!supabase/
+!supabase/migrations/
+!supabase/migrations/*.sql
+# Vẫn chặn dump dữ liệu kể cả khi nằm trong supabase/ (có thể chứa dữ liệu user)
+*.dump.sql
+supabase/**/*.dump.sql
