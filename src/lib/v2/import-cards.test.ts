@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseFillerBlock, parseV2ImportText } from "./import-cards";
+import {
+  mapParsedRowToCardInput,
+  parseFillerBlock,
+  parseV2ImportText,
+} from "./import-cards";
 
 const TOPICS = [
   { id: "t-suggest", name: "Đề nghị" },
@@ -373,5 +377,47 @@ describe("parseFillerBlock", () => {
     const res = parseFillerBlock("", 1);
     expect(res.fillers).toEqual([]);
     expect(res.errors).toEqual([]);
+  });
+});
+
+describe("mapParsedRowToCardInput", () => {
+  const CARD = "Can we schedule [a call] next week? - Mình gọi tuần sau nhé?";
+
+  it("mang theo cụm thay thế đã gom được — không được rơi mất khi nhập", () => {
+    const res = parseV2ImportText(
+      `${CARD}\n+ a quick chat = một buổi trao đổi nhanh\n+ a review = một buổi rà soát`,
+      TOPICS,
+      "t-suggest"
+    );
+    const input = mapParsedRowToCardInput(res.valid[0]);
+    expect(input.fillers).toEqual([
+      [
+        { filler_text: "a quick chat", filler_vi: "một buổi trao đổi nhanh" },
+        { filler_text: "a review", filler_vi: "một buổi rà soát" },
+      ],
+    ]);
+  });
+
+  it("chuyển đủ câu, mức và mẩu đã chia", () => {
+    const res = parseV2ImportText(
+      "Can we schedule [a call] next week? - Mình gọi tuần sau nhé? - trang trọng",
+      TOPICS,
+      "t-suggest"
+    );
+    const input = mapParsedRowToCardInput(res.valid[0]);
+    expect(input.vietnamese_text).toBe("Mình gọi tuần sau nhé?");
+    expect(input.english_text).toBe("Can we schedule a call next week?");
+    expect(input.register).toBe("formal");
+    expect(input.chunks).toEqual([
+      { text: "Can we schedule", kind: "frame" },
+      { text: "a call", kind: "slot" },
+      { text: "next week?", kind: "frame" },
+    ]);
+  });
+
+  it("câu không có dòng '+' thì fillers là mảng rỗng, không undefined", () => {
+    const res = parseV2ImportText(CARD, TOPICS, "t-suggest");
+    const input = mapParsedRowToCardInput(res.valid[0]);
+    expect(input.fillers).toEqual([]);
   });
 });

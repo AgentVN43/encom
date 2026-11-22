@@ -237,40 +237,91 @@ export interface DrillSlot {
   fillers: V2SubstitutionFiller[];
 }
 
-/**
- * Các mẩu `slot` đã có đủ cụm thay thế để ra đề.
- *
- * Đi từ bảng filler ngược lên chứ không duyệt từ thẻ xuống: phần lớn câu chưa
- * có cụm nào, quét từ thẻ là tải cả thư viện về rồi vứt gần hết.
- *
- * Lọc bỏ slot có dưới hai cụm ngay tại đây: một cụm thì không có gì để chọn,
- * mà để lọt ra màn hình mới loại thì đề bài đã dựng dở dang rồi.
- */
-export async function getDrillSlots(): Promise<DrillSlot[]> {
-  const { data, error } = await supabase
-    .from("v2_substitution_fillers")
-    .select("*, v2_chunks!inner(id, card_id)")
-    .order("position");
-  if (error) throw error;
+/** Dòng cụm thay thế kèm mẩu chứa nó, như Supabase trả về khi nhúng v2_chunks */
+export type DrillFillerRow = V2SubstitutionFiller & {
+  v2_chunks: { id: string; card_id: string };
+};
 
-  const rows = (data ?? []) as unknown as (V2SubstitutionFiller & {
-    v2_chunks: { id: string; card_id: string };
-  })[];
+/**
+ * Câu người học đã học, đủ để xếp thứ tự ra đề.
+ *
+ * `last_review` null nghĩa là đã qua bước "Đã hiểu" nhưng chưa ôn lần nào.
+ */
+export interface LearnedCard {
+  card_id: string;
+  last_review: string | null;
+}
+
+/**
+ * Lọc và xếp slot cho bài Rèn luyện từ cụm thô + danh sách câu đã học.
+ *
+ * Tách thành hàm THUẦN (không đụng Supabase) để test được phần quyết định:
+ *   - Chỉ giữ slot thuộc câu người học ĐÃ HỌC (`learned`), không ra câu lạ.
+ *   - Bỏ cụm chưa dịch (`filler_vi` rỗng) — không nêu được tình huống để hỏi.
+ *   - Bỏ slot còn dưới hai cụm — một cụm thì không có gì để chọn.
+ *   - Xếp câu có `last_review` CŨ hơn lên trước (chưa ôn lần nào = cũ nhất),
+ *     để buổi luyện chạm vào thứ sắp quên trước.
+ */
+export function selectDrillSlots(
+  rows: DrillFillerRow[],
+  learned: LearnedCard[]
+): DrillSlot[] {
+  const lastReviewByCard = new Map(
+    learned.map((l) => [l.card_id, l.last_review])
+  );
 
   const bySlot = new Map<string, DrillSlot>();
   for (const row of rows) {
+    const cardId = row.v2_chunks.card_id;
+    // Chỉ câu đã học mới ra đề drill
+    if (!lastReviewByCard.has(cardId)) continue;
     // Cụm chưa dịch thì không nêu được tình huống, bỏ qua
     if (!row.filler_vi.trim()) continue;
     const slot = bySlot.get(row.slot_chunk_id) ?? {
       slot_chunk_id: row.slot_chunk_id,
-      card_id: row.v2_chunks.card_id,
+      card_id: cardId,
       fillers: [],
     };
     slot.fillers.push(row);
     bySlot.set(row.slot_chunk_id, slot);
   }
 
-  return [...bySlot.values()].filter((s) => s.fillers.length >= 2);
+  const slots = [...bySlot.values()].filter((s) => s.fillers.length >= 2);
+
+  // ISO 8601 so sánh chuỗi là so sánh theo thời gian; null coi là "" nên xếp
+  // trước mọi mốc thời gian thật — đúng ý "chưa ôn lần nào là cũ nhất"
+  const rank = (cardId: string) => lastReviewByCard.get(cardId) ?? "";
+  return slots.sort((a, b) => rank(a.card_id).localeCompare(rank(b.card_id)));
+}
+
+/**
+ * Các mẩu `slot` đã có đủ cụm để ra đề, GIỚI HẠN ở câu người học đã học.
+ *
+ * Đi từ bảng filler ngược lên chứ không duyệt từ thẻ xuống: phần lớn câu chưa
+ * có cụm nào, quét từ thẻ là tải cả thư viện về rồi vứt gần hết.
+ *
+ * Lấy thêm tiến độ `streak >= 1` của chính user để lọc câu CHƯA HỌC ra ngoài:
+ * drill là để vận dụng lại câu đã nắm, hỏi câu chưa học thì người học không có
+ * gì để dựa vào. Phần lọc/xếp đặt ở `selectDrillSlots` cho test được.
+ */
+export async function getDrillSlots(userId: string): Promise<DrillSlot[]> {
+  const [fillerRes, progressRes] = await Promise.all([
+    supabase
+      .from("v2_substitution_fillers")
+      .select("*, v2_chunks!inner(id, card_id)")
+      .order("position"),
+    supabase
+      .from("v2_progress")
+      .select("card_id, last_review, streak")
+      .eq("user_id", userId)
+      .gte("streak", 1),
+  ]);
+  if (fillerRes.error) throw fillerRes.error;
+  if (progressRes.error) throw progressRes.error;
+
+  const rows = (fillerRes.data ?? []) as unknown as DrillFillerRow[];
+  const learned = (progressRes.data ?? []) as unknown as LearnedCard[];
+  return selectDrillSlots(rows, learned);
 }
 
 export interface V2AdjacencyPair {

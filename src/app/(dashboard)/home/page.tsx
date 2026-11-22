@@ -136,8 +136,11 @@ export default function HomePage() {
           session
             ? getDueCards(session.user.id, DUE_COUNT_CAP).catch(() => [])
             : Promise.resolve([]),
-          // Chưa chạy migration filler thì phần này rỗng, không kéo sập trang
-          getDrillSlots().catch(() => []),
+          // Drill chỉ lấy câu người học đã học; chưa đăng nhập hoặc chưa chạy
+          // migration filler thì phần này rỗng, không kéo sập trang
+          session
+            ? getDrillSlots(session.user.id).catch(() => [])
+            : Promise.resolve([]),
         ]);
         if (cancelled) return;
 

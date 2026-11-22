@@ -29,6 +29,7 @@ import {
 import {
   IMPORT_HINT,
   IMPORT_PLACEHOLDER,
+  mapParsedRowToCardInput,
   parseFillerBlock,
   parseV2ImportText,
 } from "@/lib/v2/import-cards";
@@ -354,12 +355,7 @@ export default function AdminV2CardsPage() {
       for (const [tid, rows] of byTopic) {
         total += await createV2CardsWithChunks(
           tid,
-          rows.map((r) => ({
-            vietnamese_text: r.vietnamese_text,
-            english_text: r.english_text,
-            register: r.register,
-            chunks: r.chunks,
-          })),
+          rows.map(mapParsedRowToCardInput),
           counts[tid] ?? 0,
           importCategories
         );

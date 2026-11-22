@@ -1,6 +1,6 @@
 import { chunksToSentence, parseChunks, type DraftChunk } from "./session";
 import type { V2Register } from "./types";
-import type { DraftFiller } from "./db";
+import type { DraftFiller, V2CardWithChunks } from "./db";
 
 /**
  * Nhập hàng loạt câu cho v2.
@@ -431,5 +431,23 @@ export function parseV2ImportText(
     // Dòng chỉ dẫn (# và +) không phải câu nên không tính vào số sẽ nhập
     valid: rows.filter((r) => !r.error && !r.isHeader && !r.isFiller),
     invalid: rows.filter((r) => r.error),
+  };
+}
+
+/**
+ * Chuyển một dòng đã phân tích thành đầu vào ghi DB cho `createV2CardsWithChunks`.
+ *
+ * Tách thành hàm thuần (không phụ thuộc React/DB) để test được và để CHỖ GỌI
+ * không tự chọn cột — trước đây `handleImport` map tay và quên `fillers`, khiến
+ * mọi cụm thay thế người soạn gõ bị rơi mất lặng lẽ (RED-149). Gói ở một chỗ
+ * thì chỉ cần đúng một lần.
+ */
+export function mapParsedRowToCardInput(row: ParsedV2Row): V2CardWithChunks {
+  return {
+    vietnamese_text: row.vietnamese_text,
+    english_text: row.english_text,
+    register: row.register,
+    chunks: row.chunks,
+    fillers: row.fillers,
   };
 }

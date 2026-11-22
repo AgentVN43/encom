@@ -90,7 +90,7 @@ export default function V2PracticePage() {
       setUserId(session.user.id);
 
       try {
-        const slots = await getDrillSlots();
+        const slots = await getDrillSlots(session.user.id);
         if (cancelled) return;
         if (slots.length === 0) {
           setDrills([]);
@@ -242,7 +242,7 @@ export default function V2PracticePage() {
         <EmptyState
           emoji="🧩"
           title="Chưa có bài rèn luyện"
-          hint="Bài này cần câu có phần thay được kèm ít nhất hai cụm thay thế. Quản trị viên chưa soạn đủ."
+          hint="Rèn luyện lấy từ những câu bạn ĐÃ HỌC. Hãy học thêm vài câu (loại có phần thay được) rồi quay lại luyện nhé."
           action={
             <Button className="mt-2" onClick={() => router.push("/home")}>
               Về trang chủ
@@ -313,7 +313,7 @@ export default function V2PracticePage() {
               Giữ khung câu, đổi phần trong ô trống
             </p>
             {/* Ví dụ để người học TỰ MỞ. Hiện thẳng ra thì slot ít cụm sẽ lộ
-                đáp án qua phép loại trừ — xem chú thích ở `examples`. */}
+                đáp án qua phép loại trừ — xem chú thích ở `originalText`. */}
             {current.originalText && (
               <IconButton
                 icon={<Lightbulb size={20} strokeWidth={2.5} />}
