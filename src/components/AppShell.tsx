@@ -124,7 +124,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     // Khu v2 (người đi làm). Route tách riêng khỏi v1 để sau này gỡ v1 chỉ
     // cần xoá thư mục, không phải bóc v2 ra khỏi từng form đang lẫn lộn.
     {
-      label: "v2 · Nhóm Chức Năng",
+      label: "v2 · Lĩnh vực",
       icon: <FolderTree size={22} />,
       path: "/admin/v2/categories",
       adminOnly: true,

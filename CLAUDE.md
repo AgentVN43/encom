@@ -1,6 +1,10 @@
-# Funny English
+# EnCom (English Communication)
 
-Web học từ vựng tiếng Anh cho trẻ em. Next.js 16 App Router + React 19, Tailwind 4, Supabase (auth + Postgres + RLS). Ant Design chỉ còn dùng trong khu admin.
+Ứng dụng web học **tiếng Anh giao tiếp công sở cho người đi làm**. Next.js 16 App Router + React 19, Tailwind 4, Supabase (auth + Postgres + RLS). Ant Design chỉ còn dùng trong khu admin.
+
+Hệ thống chia theo **2 đơn vị học** (dùng chung 1 giao diện):
+- **v2 · Học theo câu (trọng tâm):** Phương pháp chức năng giao tiếp (*English Function*) — tổ chức theo **Lĩnh vực** (`v2_categories`: Work / Life / Social) → **Chức năng** (`v2_topics`) → **Câu mẫu** (`v2_cards`) kèm **Mức trang trọng** (`formal` / `neutral` / `informal`), **Mẩu câu** (`frame` / `slot`) và ôn giãn cách FSRS. Xem [src/lib/v2/types.ts](src/lib/v2/types.ts) khi thao tác dữ liệu v2.
+- **v1 · Từ vựng (kế thừa):** Học từ/cụm theo chủ đề.
 
 ## Giao diện
 

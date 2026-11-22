@@ -172,7 +172,7 @@ export default function AdminV2TopicsPage() {
           type="primary"
           icon={<Plus size={18} />}
           onClick={openCreate}
-          className="min-h-[44px] rounded-xl"
+          className="min-h-[44px] rounded-blob"
         >
           Thêm
         </Button>
@@ -183,11 +183,11 @@ export default function AdminV2TopicsPage() {
       ) : (
         <div className="space-y-3">
           {topics.map((topic) => (
-            <Card key={topic.id} className="rounded-2xl border-0 shadow-sm">
+            <Card key={topic.id} className="rounded-card border-0 shadow-sm">
               <div className="flex items-center justify-between">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100">
-                    <Layers size={20} className="text-indigo-600" />
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-blob bg-grape-soft">
+                    <Layers size={20} className="text-grape" />
                   </div>
                   <div className="min-w-0">
                     <Text strong className="text-base">
@@ -240,7 +240,7 @@ export default function AdminV2TopicsPage() {
             type="primary"
             loading={saving}
             onClick={handleSave}
-            className="rounded-xl"
+            className="rounded-blob"
           >
             {editing ? "Lưu" : "Tạo"}
           </Button>
@@ -255,7 +255,7 @@ export default function AdminV2TopicsPage() {
               onChange={(e) => setName(e.target.value)}
               placeholder="VD: Đề nghị lịch họp, Làm rõ yêu cầu..."
               size="large"
-              className="rounded-xl"
+              className="rounded-blob"
             />
             <Text type="secondary" className="mt-1 block text-xs">
               Đặt tên theo CHỨC NĂNG chứ không theo tình huống. &quot;Đề
@@ -270,7 +270,7 @@ export default function AdminV2TopicsPage() {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Mô tả ngắn"
               size="large"
-              className="rounded-xl"
+              className="rounded-blob"
             />
           </div>
           <div>
@@ -280,7 +280,7 @@ export default function AdminV2TopicsPage() {
               onChange={(v) => setPosition(v ?? 0)}
               min={0}
               size="large"
-              className="w-full rounded-xl"
+              className="w-full rounded-blob"
             />
           </div>
         </div>

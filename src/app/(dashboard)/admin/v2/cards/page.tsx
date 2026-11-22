@@ -70,9 +70,9 @@ const REGISTER_OPTIONS = REGISTER_ORDER.map((value) => ({
 
 /** Màu huy hiệu theo mức — dùng chung cho danh sách và xem trước khi nhập */
 const REGISTER_CHIP: Record<V2Register, string> = {
-  formal: "bg-indigo-50 text-indigo-700",
-  neutral: "bg-slate-100 text-slate-600",
-  informal: "bg-emerald-50 text-emerald-700",
+  formal: "bg-grape-soft text-grape-dark",
+  neutral: "bg-sky-soft text-sky-dark",
+  informal: "bg-cloud-deep text-ink-soft",
 };
 
 export default function AdminV2CardsPage() {
@@ -424,7 +424,7 @@ export default function AdminV2CardsPage() {
               setImportOpen(true);
             }}
             disabled={!topicId}
-            className="min-h-[44px] rounded-xl"
+            className="min-h-[44px] rounded-blob"
           >
             Nhập
           </Button>
@@ -433,7 +433,7 @@ export default function AdminV2CardsPage() {
             icon={<Plus size={18} />}
             onClick={openCreate}
             disabled={!topicId}
-            className="min-h-[44px] rounded-xl"
+            className="min-h-[44px] rounded-blob"
           >
             Thêm
           </Button>
@@ -444,7 +444,7 @@ export default function AdminV2CardsPage() {
         value={topicId || undefined}
         onChange={setTopicId}
         size="large"
-        className="mb-4 w-full rounded-xl"
+        className="mb-4 w-full rounded-blob"
         placeholder="Chọn chủ đề"
         options={topics.map((t) => ({ value: t.id, label: t.name }))}
       />
@@ -460,11 +460,11 @@ export default function AdminV2CardsPage() {
           {cards.map((card) => {
             const chunks = chunksByCard[card.id] ?? [];
             return (
-              <Card key={card.id} className="rounded-2xl border-0 shadow-sm">
+              <Card key={card.id} className="rounded-card border-0 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100">
-                      <MessageSquareText size={20} className="text-indigo-600" />
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-blob bg-grape-soft">
+                      <MessageSquareText size={20} className="text-grape" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <Text strong className="block text-base">
@@ -476,7 +476,7 @@ export default function AdminV2CardsPage() {
 
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {chunks.length === 0 ? (
-                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">
+                          <span className="rounded-full bg-cherry-soft px-2 py-0.5 text-xs font-medium text-cherry-dark">
                             Chưa chia mẩu — không ra được bài ôn
                           </span>
                         ) : (
@@ -485,8 +485,8 @@ export default function AdminV2CardsPage() {
                               key={ch.id}
                               className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                                 ch.kind === "slot"
-                                  ? "bg-amber-50 text-amber-700"
-                                  : "bg-slate-100 text-slate-600"
+                                  ? "bg-sun-soft text-sun-dark"
+                                  : "bg-cloud-deep text-ink-soft"
                               }`}
                             >
                               {ch.text}
@@ -504,13 +504,13 @@ export default function AdminV2CardsPage() {
                         {(catByCard[card.id] ?? []).map((id) => (
                           <span
                             key={id}
-                            className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700"
+                            className="rounded-full bg-sky-soft px-2 py-0.5 text-xs font-medium text-sky-dark"
                           >
                             {categories.find((c) => c.id === id)?.name ?? "?"}
                           </span>
                         ))}
                         {(catByCard[card.id] ?? []).length === 0 && (
-                          <span className="text-xs text-amber-700">
+                          <span className="text-xs text-sun-dark">
                             Chưa gắn lĩnh vực
                           </span>
                         )}
@@ -560,7 +560,7 @@ export default function AdminV2CardsPage() {
             loading={importing}
             disabled={parsed.valid.length === 0}
             onClick={handleImport}
-            className="rounded-xl"
+            className="rounded-blob"
           >
             Nhập {parsed.valid.length > 0 ? `${parsed.valid.length} câu` : ""}
           </Button>
@@ -598,7 +598,7 @@ export default function AdminV2CardsPage() {
               onChange={(e) => setImportText(e.target.value)}
               placeholder={IMPORT_PLACEHOLDER}
               autoSize={{ minRows: 6, maxRows: 14 }}
-              className="rounded-xl font-mono text-sm"
+              className="rounded-blob font-mono text-sm"
             />
             <Text type="secondary" className="mt-1 block text-xs">
               Chủ đề mặc định (cho dòng trước tiêu đề &ldquo;#&rdquo; đầu tiên):{" "}
@@ -616,20 +616,20 @@ export default function AdminV2CardsPage() {
               value={importCategories}
               onChange={setImportCategories}
               size="large"
-              className="w-full rounded-xl"
+              className="w-full rounded-blob"
               placeholder="Chọn một hoặc nhiều"
               options={categories.map((c) => ({ value: c.id, label: c.name }))}
             />
           </div>
 
           {parsed.rows.length > 0 && (
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+            <div className="space-y-2 rounded-blob bg-cloud p-3">
               <Text className="block text-sm">
-                <span className="font-medium text-green-600">
+                <span className="font-medium text-leaf-dark">
                   {parsed.valid.length} dòng hợp lệ
                 </span>
                 {parsed.invalid.length > 0 && (
-                  <span className="text-red-500">
+                  <span className="text-cherry-dark">
                     {" · "}
                     {parsed.invalid.length} dòng lỗi
                   </span>
@@ -641,7 +641,7 @@ export default function AdminV2CardsPage() {
                   {parsed.invalid.slice(0, 5).map((r) => (
                     <div
                       key={r.line}
-                      className="flex items-start gap-2 text-xs text-red-600"
+                      className="flex items-start gap-2 text-xs text-cherry-dark"
                     >
                       <AlertCircle size={14} className="mt-0.5 shrink-0" />
                       <span>
@@ -663,7 +663,7 @@ export default function AdminV2CardsPage() {
                   {warned.slice(0, 5).map((r) => (
                     <div
                       key={r.line}
-                      className="flex items-start gap-2 text-xs text-amber-700"
+                      className="flex items-start gap-2 text-xs text-sun-dark"
                     >
                       <AlertTriangle size={14} className="mt-0.5 shrink-0" />
                       <span>
@@ -685,15 +685,15 @@ export default function AdminV2CardsPage() {
                     Xem trước cách chia mẩu:
                   </Text>
                   {parsed.valid.slice(0, 3).map((r) => (
-                    <div key={r.line} className="rounded-lg bg-white p-2">
+                    <div key={r.line} className="rounded-blob bg-white p-2">
                       <div className="flex flex-wrap gap-1">
                         {r.chunks.map((ch, i) => (
                           <span
                             key={i}
                             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                               ch.kind === "slot"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-slate-100 text-slate-700"
+                                ? "bg-sun-soft text-sun-dark"
+                                : "bg-cloud-deep text-ink"
                             }`}
                           >
                             {ch.text}
@@ -732,7 +732,7 @@ export default function AdminV2CardsPage() {
             type="primary"
             loading={saving}
             onClick={handleSave}
-            className="rounded-xl"
+            className="rounded-blob"
           >
             {editing ? "Lưu" : "Tạo"}
           </Button>
@@ -754,7 +754,7 @@ export default function AdminV2CardsPage() {
                 value={formTopicId || undefined}
                 onChange={setFormTopicId}
                 size="large"
-                className="w-full rounded-xl"
+                className="w-full rounded-blob"
                 placeholder="Chọn chức năng"
                 showSearch
                 optionFilterProp="label"
@@ -773,7 +773,7 @@ export default function AdminV2CardsPage() {
                 placeholder="VD: Mình sắp xếp một cuộc gọi tuần sau nhé?"
                 autoSize={{ minRows: 2, maxRows: 4 }}
                 size="large"
-                className="rounded-xl"
+                className="rounded-blob"
               />
             </div>
 
@@ -797,16 +797,16 @@ export default function AdminV2CardsPage() {
               <Input.TextArea
                 value={englishLine}
                 onChange={(e) => setEnglishLine(e.target.value)}
-                placeholder="Can we schedule [a call] [next week]?"
+                placeholder="Can we schedule [a call] next week?"
                 autoSize={{ minRows: 2, maxRows: 4 }}
                 size="large"
-                className="rounded-xl font-mono"
+                className="rounded-blob font-mono"
               />
             </div>
 
             {/* Xem trước: sai ngoặc là thấy ngay, không phải lưu rồi mở lại mới biết */}
             {draftChunks.length > 0 && (
-              <div className="rounded-xl bg-slate-50 p-3">
+              <div className="rounded-blob bg-cloud p-3">
                 <Text className="mb-2 block text-xs font-medium">
                   Xem trước — {draftChunks.length} mẩu
                 </Text>
@@ -816,8 +816,8 @@ export default function AdminV2CardsPage() {
                       key={i}
                       className={`rounded-full px-2.5 py-1 text-sm font-medium ${
                         ch.kind === "slot"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-white text-slate-700 ring-1 ring-slate-200"
+                          ? "bg-sun-soft text-sun-dark"
+                          : "bg-white text-ink ring-1 ring-cloud-deep"
                       }`}
                     >
                       {ch.text}
@@ -898,7 +898,7 @@ export default function AdminV2CardsPage() {
                 value={register}
                 onChange={setRegister}
                 size="large"
-                className="w-full rounded-xl"
+                className="w-full rounded-blob"
                 options={REGISTER_OPTIONS}
               />
             </div>
@@ -913,7 +913,7 @@ export default function AdminV2CardsPage() {
                 value={cardCategories}
                 onChange={setCardCategoriesState}
                 size="large"
-                className="w-full rounded-xl"
+                className="w-full rounded-blob"
                 placeholder="Chọn một hoặc nhiều"
                 options={categories.map((c) => ({ value: c.id, label: c.name }))}
               />
@@ -929,7 +929,7 @@ export default function AdminV2CardsPage() {
                 onChange={(v) => setPosition(v ?? 0)}
                 min={0}
                 size="large"
-                className="w-full rounded-xl"
+                className="w-full rounded-blob"
               />
             </div>
           </div>
@@ -976,10 +976,10 @@ function FillerEditor({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 p-3">
+    <div className="rounded-blob border border-cloud-deep p-3">
       <Text className="block text-sm font-medium">
         Thay cho{" "}
-        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+        <span className="rounded-full bg-sun-soft px-2 py-0.5 text-sun-dark">
           {slotText}
         </span>
       </Text>
@@ -991,13 +991,13 @@ function FillerEditor({
               value={row.filler_text}
               onChange={(e) => update(i, { filler_text: e.target.value })}
               placeholder="a quick chat"
-              className="rounded-lg font-mono"
+              className="rounded-blob font-mono"
             />
             <Input
               value={row.filler_vi}
               onChange={(e) => update(i, { filler_vi: e.target.value })}
               placeholder="một buổi trao đổi nhanh"
-              className="rounded-lg"
+              className="rounded-blob"
             />
             <Button
               type="text"
@@ -1015,7 +1015,7 @@ function FillerEditor({
           type="dashed"
           icon={<Plus size={16} />}
           onClick={() => onChange([...rows, { filler_text: "", filler_vi: "" }])}
-          className="flex-1 rounded-lg"
+          className="flex-1 rounded-blob"
         >
           Thêm cụm
         </Button>
@@ -1030,7 +1030,7 @@ function FillerEditor({
                 ...rows,
               ])
             }
-            className="rounded-lg"
+            className="rounded-blob"
           >
             + Cụm gốc
           </Button>
@@ -1038,14 +1038,14 @@ function FillerEditor({
         <Button
           type="dashed"
           onClick={() => setPasteOpen((v) => !v)}
-          className="rounded-lg"
+          className="rounded-blob"
         >
           Dán
         </Button>
       </div>
 
       {pasteOpen && (
-        <div className="mt-2 rounded-lg bg-slate-50 p-2">
+        <div className="mt-2 rounded-blob bg-cloud p-2">
           <Input.TextArea
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
@@ -1055,7 +1055,7 @@ function FillerEditor({
                 : "a quick chat = một buổi trao đổi nhanh"
             }
             autoSize={{ minRows: 3, maxRows: 8 }}
-            className="rounded-lg font-mono text-sm"
+            className="rounded-blob font-mono text-sm"
           />
           <Text type="secondary" className="mt-1 block text-xs">
             Mỗi dòng một cụm: <code>tiếng Anh = nghĩa tiếng Việt</code>. Dán
@@ -1067,7 +1067,7 @@ function FillerEditor({
               {parsed.errors.slice(0, 4).map((e) => (
                 <div
                   key={e.line}
-                  className="flex items-start gap-2 text-xs text-red-600"
+                  className="flex items-start gap-2 text-xs text-cherry-dark"
                 >
                   <AlertCircle size={13} className="mt-0.5 shrink-0" />
                   <span>
@@ -1082,7 +1082,7 @@ function FillerEditor({
             type="primary"
             disabled={parsed.fillers.length === 0}
             onClick={applyPaste}
-            className="mt-2 w-full rounded-lg"
+            className="mt-2 w-full rounded-blob"
           >
             {parsed.fillers.length > 0
               ? `Thêm ${parsed.fillers.length} cụm`
