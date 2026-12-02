@@ -80,6 +80,9 @@ create table if not exists public.v2_cards (
   updated_at              timestamptz not null default now()
 );
 
+create index if not exists v2_cards_topic_pos_idx
+  on public.v2_cards (topic_id, position);
+
 -- -----------------------------------------------------------------------------
 -- 4) v2_card_categories — Bảng nối Câu ↔ Lĩnh vực (nhiều-nhiều).
 --    [getCardCategories / setCardCategories]
@@ -92,6 +95,8 @@ create table if not exists public.v2_card_categories (
                 references public.v2_categories (id) on delete cascade,
   primary key (card_id, category_id)            -- [CẦN XÁC MINH PK kép]
 );
+create index if not exists v2_card_categories_category_idx
+  on public.v2_card_categories (category_id);
 
 -- -----------------------------------------------------------------------------
 -- 5) v2_chunks — Mẩu câu (frame/slot). [interface V2Chunk]
@@ -142,6 +147,8 @@ create table if not exists public.v2_adjacency_pairs (
   created_at       timestamptz not null default now()
   -- [CẦN XÁC MINH] có UNIQUE(target_card_id, response_card_id) không?
 );
+create index if not exists v2_adjacency_pairs_target_idx
+  on public.v2_adjacency_pairs (target_card_id);
 
 -- -----------------------------------------------------------------------------
 -- 8) v2_user_settings — Cài đặt người học. [getRequestRetention/setRequestRetention]
@@ -193,41 +200,10 @@ create table if not exists public.v2_practice_attempts (
   is_correct boolean not null,
   created_at timestamptz not null default now()
 );
+create index if not exists v2_practice_attempts_user_idx
+  on public.v2_practice_attempts (user_id, created_at desc);
 
 -- =============================================================================
--- RLS — PLACEHOLDER, KHÔNG PHẢI POLICY THẬT
--- =============================================================================
---  ⚠️  KHÔNG có bất kỳ định nghĩa RLS/policy nào trong repo (file *.sql vốn bị
---      .gitignore chặn, và không có thư mục supabase/ trước ticket này). Vì vậy
---      KHÔNG thể tái dựng policy từ code — mọi policy viết ở đây sẽ là BỊA.
---
---  DƯỚI ĐÂY CỐ Ý ĐỂ TRỐNG. Việc rà soát & khôi phục RLS làm theo quy trình trong
---  .jira/reports/RED-150-rls-audit.md: Owner export policy thật từ Supabase
---  (pg_policies / pg_get_expr) rồi dán vào đây, không suy đoán.
---
---  Khung kỳ vọng (để đối chiếu khi export, CHƯA phải lệnh để chạy):
---    • Bảng nội dung (v2_categories, v2_topics, v2_cards, v2_card_categories,
---      v2_chunks, v2_substitution_fillers, v2_adjacency_pairs):
---        - SELECT: mọi user đã đăng nhập (nội dung học chung).
---        - INSERT/UPDATE/DELETE: CHỈ admin. ⚠️ Rủi ro S1 bên dưới.
---    • Bảng per-user (v2_user_settings, v2_progress, v2_practice_attempts):
---        - Mọi thao tác: CHỈ trên hàng của auth.uid() = user_id.
---
---  ⚠️  RỦI RO S1 (Blocker cần kiểm): quyền admin cho ghi nội dung (xem TT-4).
---      Nếu policy admin dựa trên cột/claim mà user tự sửa được (vd profiles.role
---      do chính user update), thì có đường LEO QUYỀN. Phải kiểm nguồn cờ admin.
---
--- enable RLS (ghi lại ở đây cho đủ, nhưng Owner xác minh trạng thái thật):
--- alter table public.v2_categories           enable row level security;  -- TODO verify
--- alter table public.v2_topics               enable row level security;  -- TODO verify
--- alter table public.v2_cards                enable row level security;  -- TODO verify
--- alter table public.v2_card_categories      enable row level security;  -- TODO verify
--- alter table public.v2_chunks               enable row level security;  -- TODO verify
--- alter table public.v2_substitution_fillers enable row level security;  -- TODO verify
--- alter table public.v2_adjacency_pairs      enable row level security;  -- TODO verify
--- alter table public.v2_user_settings        enable row level security;  -- TODO verify
--- alter table public.v2_progress             enable row level security;  -- TODO verify
--- alter table public.v2_practice_attempts    enable row level security;  -- TODO verify
---
--- create policy … : ĐỂ TRỐNG CÓ CHỦ Ý — điền từ bản export thật của Owner.
+-- RLS & Auth Trigger: đã được tách sang file 0002_rls_and_auth.sql
+-- Chạy nối tiếp: 0000_v1_baseline.sql → 0001_v2_baseline.sql → 0002_rls_and_auth.sql
 -- =============================================================================

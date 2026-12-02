@@ -1,0 +1,30 @@
+# Dependencies & build output
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+
+# Git & local config
+.git
+.gitignore
+.claude
+.env
+.env.*
+!.env.example
+
+# Tài liệu, migration & file thiết kế không cần trong image runtime
+docs
+plans
+supabase
+design-system.html
+design-system.md
+README.md
+CLAUDE.md
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*
+
