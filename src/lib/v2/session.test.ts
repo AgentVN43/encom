@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildChunkQuestion,
+  buildKnowledgeAlternatives,
   chunksToSentence,
   formatChunks,
   isChunkOrderCorrect,
@@ -348,5 +349,51 @@ describe("bài ghép câu đầu-cuối", () => {
       }));
       expect(isChunkOrderCorrect(answer, q.solution)).toBe(true);
     }
+  });
+});
+
+describe("buildKnowledgeAlternatives", () => {
+  const chunks = [
+    { id: "c1", text: "Can we schedule", kind: "frame" as const, position: 0 },
+    { id: "c2", text: "a call", kind: "slot" as const, position: 1 },
+    { id: "c3", text: "next week?", kind: "frame" as const, position: 2 },
+  ];
+  const f = (filler_text: string, position: number, slot = "c2") => ({
+    slot_chunk_id: slot,
+    filler_text,
+    filler_vi: `vi:${filler_text}`,
+    position,
+  });
+
+  it("dựng câu đầy đủ cho từng cụm, giữ nguyên khung", () => {
+    const res = buildKnowledgeAlternatives(chunks, [
+      f("a review", 1),
+      f("a quick chat", 0),
+    ]);
+    expect(res.map((r) => r.sentence)).toEqual([
+      "Can we schedule a quick chat next week?",
+      "Can we schedule a review next week?",
+    ]);
+    expect(res[0]).toMatchObject({
+      filler_text: "a quick chat",
+      filler_vi: "vi:a quick chat",
+      slot_text: "a call",
+    });
+  });
+
+  it("bỏ cụm trùng mẩu gốc và cụm rỗng", () => {
+    const res = buildKnowledgeAlternatives(chunks, [
+      f("A call", 0),
+      f("  ", 1),
+      f("a demo", 2),
+    ]);
+    expect(res.map((r) => r.filler_text)).toEqual(["a demo"]);
+  });
+
+  it("bỏ qua cụm của thẻ khác và câu không có chỗ trống", () => {
+    expect(buildKnowledgeAlternatives(chunks, [f("x", 0, "khác")])).toEqual([]);
+    expect(
+      buildKnowledgeAlternatives([chunks[0]], [f("a demo", 0, "c1")])
+    ).toEqual([]);
   });
 });

@@ -184,3 +184,52 @@ export function slotChunks(cardChunks: V2Chunk[]): V2Chunk[] {
     .sort((a, b) => a.position - b.position)
     .filter((c) => c.kind === "slot");
 }
+
+/** Một câu "Thay thế" hiện trong tấm Kiến thức */
+export interface KnowledgeAlternative {
+  /** Câu đầy đủ sau khi thay cụm — đọc và nghe được ngay */
+  sentence: string;
+  /** Cụm vừa thay vào, để tô nổi bật trong câu */
+  filler_text: string;
+  filler_vi: string;
+  /** Mẩu gốc bị thay — "Thay cho ..." */
+  slot_text: string;
+}
+
+/**
+ * Dựng mục "Thay thế" của tấm Kiến thức từ cụm thay thế của bài Rèn luyện.
+ *
+ * Không có cột riêng: admin soạn cụm MỘT lần, dùng cho cả bài Rèn luyện lẫn
+ * nút (i). Mỗi cụm thành một câu đầy đủ (giữ nguyên khung, đổi đúng một chỗ
+ * trống) vì người học cần thấy cụm đứng trong câu chứ không phải cụm trơ trọi.
+ *
+ * Bỏ cụm trùng với mẩu gốc — đó chính là câu đang học, hiện lại là thừa.
+ */
+export function buildKnowledgeAlternatives(
+  cardChunks: Pick<V2Chunk, "id" | "text" | "kind" | "position">[],
+  fillers: { slot_chunk_id: string; filler_text: string; filler_vi: string; position: number }[]
+): KnowledgeAlternative[] {
+  const ordered = [...cardChunks].sort((a, b) => a.position - b.position);
+  return ordered
+    .filter((c) => c.kind === "slot")
+    .flatMap((slot) =>
+      fillers
+        .filter((f) => f.slot_chunk_id === slot.id)
+        .sort((a, b) => a.position - b.position)
+        .filter(
+          (f) =>
+            f.filler_text.trim() !== "" &&
+            f.filler_text.trim().toLowerCase() !== slot.text.trim().toLowerCase()
+        )
+        .map((f) => ({
+          sentence: chunksToSentence(
+            ordered.map((c) =>
+              c.id === slot.id ? { text: f.filler_text.trim(), kind: c.kind } : c
+            )
+          ),
+          filler_text: f.filler_text.trim(),
+          filler_vi: f.filler_vi.trim(),
+          slot_text: slot.text,
+        }))
+    );
+}

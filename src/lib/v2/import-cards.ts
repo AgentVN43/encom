@@ -13,7 +13,9 @@ import type { DraftFiller, V2CardWithChunks } from "./db";
  *   Sorry, [my bad]! - Xin lỗi nhé! - thân mật
  *   + my mistake = lỗi của mình       ← cụm thay thế cho câu ngay phía trên
  *   Cách dùng: Dùng với người quen     ← kiến thức cho câu ngay phía trên
- *   Thay thế: My apologies!            ← cách nói khác, mỗi dòng một câu
+ *
+ * Phần "Thay thế" của tấm Kiến thức chính là các dòng '+' — không có cú pháp
+ * riêng, soạn một lần dùng cho cả bài Rèn luyện lẫn nút (i).
  *   └── tiếng Anh, ngoặc vuông  └── tiếng Việt  └── mức trang trọng
  *                                                 (không bắt buộc)
  *
@@ -42,7 +44,7 @@ const FILLER_LINE = /^\+\s*(\d*)\s*(.*)$/;
  * Dòng kiến thức: nhãn rồi dấu hai chấm, dấu `>` đầu dòng tuỳ chọn.
  *
  *   Cách dùng: Dùng khi nhắc lịch với đồng nghiệp ngang cấp
- *   > Thay thế: Shall we set up a call?
+ *   > Cách dùng: dòng thứ hai nối tiếp
  *
  * Nhận diện bằng NHÃN chứ không bằng ký hiệu riêng như `+`: người soạn gõ đúng
  * chữ đang thấy trên form nên không phải nhớ thêm cú pháp. Câu tiếng Anh không
@@ -50,18 +52,22 @@ const FILLER_LINE = /^\+\s*(\d*)\s*(.*)$/;
  */
 const KNOWLEDGE_LINE = /^>?\s*([^:：]{2,20})\s*[:：]\s*(.*)$/;
 
-type KnowledgeField = "usage_note" | "alternatives";
+/**
+ * `misplaced` là nhãn "Thay thế" — KHÔNG phải một trường: phần Thay thế lấy từ
+ * dòng '+'. Vẫn nhận diện để báo cách gõ đúng, thay vì để nó rơi xuống thành
+ * một dòng câu rồi báo "Thiếu câu tiếng Việt" khó hiểu.
+ */
+type KnowledgeField = "usage_note" | "misplaced";
 
 /** Nhãn chấp nhận được, cả có dấu, không dấu lẫn tiếng Anh */
 const KNOWLEDGE_LABELS: Record<string, KnowledgeField> = {
   "cách dùng": "usage_note",
   "cach dung": "usage_note",
   usage: "usage_note",
-  "thay thế": "alternatives",
-  "thay the": "alternatives",
-  alternative: "alternatives",
-  alternatives: "alternatives",
-  alt: "alternatives",
+  "thay thế": "misplaced",
+  "thay the": "misplaced",
+  alternative: "misplaced",
+  alternatives: "misplaced",
 };
 
 /** Mức mặc định khi dòng nhập không ghi — phần lớn câu là trung tính */
@@ -111,8 +117,6 @@ export interface ParsedV2Row {
   register: V2Register;
   /** Kiến thức "Cách dùng" — nhiều dòng thì nối bằng xuống dòng */
   usage_note: string;
-  /** Kiến thức "Thay thế" — mỗi phần tử một câu */
-  alternatives: string[];
   /** Dòng không dùng được, kèm lý do */
   error?: string;
   /** Dòng vẫn nhập được nhưng có chỗ đáng ngờ */
@@ -139,16 +143,14 @@ export const IMPORT_PLACEHOLDER =
   "Sorry, [my bad]! - Xin lỗi nhé! - thân mật\n" +
   "+ my mistake = lỗi của mình\n" +
   "+ my fault = tại mình\n" +
-  "Cách dùng: Lỗi nhỏ, với người quen. Lỗi lớn hoặc với cấp trên thì dùng câu trang trọng hơn.\n" +
-  "Thay thế: My apologies!\n" +
-  "Thay thế: Sorry about that!";
+  "Cách dùng: Lỗi nhỏ, với người quen. Lỗi lớn hoặc với cấp trên thì dùng câu trang trọng hơn.";
 
 export const IMPORT_HINT =
   "Mỗi dòng một câu: câu tiếng Anh - câu tiếng Việt - mức trang trọng " +
   "(không bắt buộc, mặc định trung tính). Dòng '# Tên chủ đề' đổi chủ đề cho " +
   "các dòng bên dưới. Đặt trong [ ] phần đổi được, rồi thêm dòng " +
-  "'+ cụm tiếng Anh = nghĩa' cho bài Rèn luyện. Kiến thức cho câu phía " +
-  "trên: dòng 'Cách dùng: ...' và 'Thay thế: ...' (mỗi dòng một câu).";
+  "'+ cụm tiếng Anh = nghĩa' — dùng cho bài Rèn luyện và phần Thay thế ở " +
+  "nút (i). Thêm dòng 'Cách dùng: ...' dưới câu để ghi kiến thức.";
 
 /**
  * Cột cuối có phải mức trang trọng không.
@@ -241,7 +243,6 @@ function parseLine(raw: string, line: number): ParsedV2Row {
     chunks,
     register,
     usage_note: "",
-    alternatives: [],
     fillers: [],
     error,
     warning,
@@ -267,7 +268,6 @@ function directiveError(
     chunks: [],
     register: DEFAULT_REGISTER,
     usage_note: "",
-    alternatives: [],
     fillers: [],
     error,
   };
@@ -300,6 +300,12 @@ function readKnowledgeLine(
 ): ParsedV2Row[] {
   const fail = (msg: string) => [directiveError(line, raw, msg, "knowledge")];
 
+  if (field === "misplaced") {
+    return fail(
+      "Thay thế không có dòng riêng — viết thành dòng cụm '+ cụm tiếng Anh = nghĩa' ngay dưới câu (cần [ ] quanh phần đổi được)"
+    );
+  }
+
   const target = lastSentence(rows);
   if (!target) return fail("Dòng kiến thức phải nằm ngay dưới một câu");
   if (target.error) {
@@ -307,22 +313,10 @@ function readKnowledgeLine(
   }
 
   const text = value.trim();
-  if (!text) {
-    return fail(
-      field === "usage_note"
-        ? "Dòng 'Cách dùng:' đang trống"
-        : "Dòng 'Thay thế:' đang trống"
-    );
-  }
+  if (!text) return fail("Dòng 'Cách dùng:' đang trống");
 
-  if (field === "usage_note") {
-    // Nhiều dòng "Cách dùng" thì nối lại, giữ xuống dòng như người soạn viết
-    target.usage_note = target.usage_note
-      ? `${target.usage_note}\n${text}`
-      : text;
-  } else {
-    target.alternatives.push(text);
-  }
+  // Nhiều dòng "Cách dùng" thì nối lại, giữ xuống dòng như người soạn viết
+  target.usage_note = target.usage_note ? `${target.usage_note}\n${text}` : text;
   return [];
 }
 
@@ -564,7 +558,6 @@ export function mapParsedRowToCardInput(row: ParsedV2Row): V2CardWithChunks {
     english_text: row.english_text,
     register: row.register,
     usage_note: row.usage_note,
-    alternatives: row.alternatives.join("\n"),
     chunks: row.chunks,
     fillers: row.fillers,
   };

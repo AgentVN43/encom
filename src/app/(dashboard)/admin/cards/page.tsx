@@ -37,7 +37,6 @@ import {
   REGISTER_LABEL,
   REGISTER_ORDER,
   hasKnowledge,
-  splitAlternatives,
 } from "@/lib/v2/types";
 import Link from "next/link";
 import type { V2Card, V2Chunk, V2Register } from "@/lib/v2/types";
@@ -102,8 +101,6 @@ export default function AdminCardsPage() {
   const [cardCategories, setCardCategoriesState] = useState<string[]>([]);
   /** Kiến thức — người học mở bằng nút (i) ở màn Học */
   const [usageNote, setUsageNote] = useState("");
-  /** "Thay thế" soạn dạng nhiều dòng, mỗi dòng một câu — đúng như lưu xuống */
-  const [alternativesText, setAlternativesText] = useState("");
   /**
    * Cụm thay thế cho từng mẩu `slot`, khoá theo VỊ TRÍ slot (0 = slot đầu).
    * Không khoá theo id chunk vì id đổi mỗi lần lưu — xem `replaceAllFillers`.
@@ -246,7 +243,6 @@ export default function AdminCardsPage() {
     setRegister("neutral");
     setCardCategoriesState([]);
     setUsageNote("");
-    setAlternativesText("");
     setFillers([]);
     setPosition(cards.length);
     setDrawerOpen(true);
@@ -264,7 +260,6 @@ export default function AdminCardsPage() {
     setRegister(card.register);
     setCardCategoriesState(catByCard[card.id] ?? []);
     setUsageNote(card.usage_note ?? "");
-    setAlternativesText(splitAlternatives(card.alternatives).join("\n"));
     setPosition(card.position);
     setFillers([]);
     setDrawerOpen(true);
@@ -314,8 +309,6 @@ export default function AdminCardsPage() {
         english_text: previewSentence,
         register,
         usage_note: usageNote.trim(),
-        // Chuẩn hoá: bỏ dòng trống và khoảng trắng thừa trước khi lưu
-        alternatives: splitAlternatives(alternativesText).join("\n"),
         position,
       };
 
@@ -535,7 +528,7 @@ export default function AdminCardsPage() {
                         {hasKnowledge(card) && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-grape-soft px-2 py-0.5 text-xs font-medium text-grape-dark">
                             <Info size={12} />
-                            Có kiến thức
+                            Có cách dùng
                           </span>
                         )}
                       </div>
@@ -757,8 +750,6 @@ export default function AdminCardsPage() {
                         {r.fillers.flat().length > 0 &&
                           ` · ${r.fillers.flat().length} cụm thay thế`}
                         {r.usage_note && " · có Cách dùng"}
-                        {r.alternatives.length > 0 &&
-                          ` · ${r.alternatives.length} câu Thay thế`}
                       </Text>
                     </div>
                   ))}
@@ -892,57 +883,6 @@ export default function AdminCardsPage() {
           </div>
 
           <div className="mt-4 space-y-4 lg:mt-0">
-            {/* Cụm thay thế — chỉ hiện khi câu có mẩu thay được, vì không có
-                slot thì bài Rèn luyện không ra được đề */}
-            {draftSlots.length > 0 && (
-              <div>
-                <FieldLabel
-                  label="Cụm thay thế (bài Rèn luyện)"
-                  hint={
-                    <>
-                      Giữ nguyên khung câu, đổi phần trong ngoặc sang tình huống
-                      khác.
-                      <br />
-                      <br />
-                      QUAN TRỌNG: các cụm phải KHÁC NGHĨA nhau, không phải từ đồng
-                      nghĩa. &quot;a call / a review / a demo&quot; đúng — tình
-                      huống tiếng Việt chỉ được đúng một cái. &quot;help you /
-                      assist you / support you&quot; SAI — cùng nghĩa nên không
-                      tình huống nào phân biệt nổi, người học chỉ còn cách đoán.
-                      <br />
-                      <br />
-                      Nhóm từ đồng nghĩa thuộc về các THẺ riêng ở mức trang trọng
-                      khác nhau, không phải cụm của một chỗ trống.
-                      <br />
-                      <br />
-                      Bỏ trống cũng được, chỉ là câu đó không xuất hiện trong bài
-                      Rèn luyện.
-                    </>
-                  }
-                />
-                <div className="space-y-3">
-                  {draftSlots.map((slot, slotIndex) => (
-                    <FillerEditor
-                      key={slotIndex}
-                      slotText={slot.text}
-                      slotNumber={slotIndex + 1}
-                      totalSlots={draftSlots.length}
-                      rows={fillers[slotIndex] ?? []}
-                      onChange={(next) =>
-                        setFillers((prev) => {
-                          const copy = [...prev];
-                          // Lấp chỗ trống cho các slot đứng trước chưa nhập gì
-                          while (copy.length <= slotIndex) copy.push([]);
-                          copy[slotIndex] = next;
-                          return copy;
-                        })
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
             <div>
               <FieldLabel
                 label="Mức trang trọng"
@@ -981,7 +921,7 @@ export default function AdminCardsPage() {
               <div>
                 <FieldLabel
                   label="Cách dùng"
-                  hint="Khi nào nói câu này, với ai, sắc thái ra sao, lỗi hay gặp. Viết ngắn, đọc trên điện thoại. Bỏ trống thì nút (i) không hiện."
+                  hint="Khi nào nói câu này, với ai, sắc thái ra sao, lỗi hay gặp. Viết ngắn, đọc trên điện thoại. Bỏ trống cả Cách dùng lẫn cụm thay thế thì nút (i) không hiện."
                 />
                 <Input.TextArea
                   value={usageNote}
@@ -992,20 +932,66 @@ export default function AdminCardsPage() {
                   className="rounded-blob"
                 />
               </div>
-              <div>
-                <FieldLabel
-                  label="Thay thế"
-                  hint="Cách nói khác cùng ý, MỖI DÒNG MỘT CÂU. Khác với 'Cụm thay thế' ở trên: cụm chỉ đổi phần trong ngoặc để luyện, còn đây là cả câu khác để người học biết thêm."
-                />
-                <Input.TextArea
-                  value={alternativesText}
-                  onChange={(e) => setAlternativesText(e.target.value)}
-                  placeholder={"Shall we set up a call next week?\nHow about a call next week?"}
-                  autoSize={{ minRows: 2, maxRows: 6 }}
-                  size="large"
-                  className="rounded-blob font-mono"
-                />
-              </div>
+              {/* Cụm thay thế — chỉ hiện khi câu có mẩu thay được, vì không có
+                  slot thì bài Rèn luyện không ra được đề */}
+              {draftSlots.length > 0 && (
+                <div>
+                  <FieldLabel
+                    label="Thay thế — cụm thay thế (bài Rèn luyện)"
+                    hint={
+                      <>
+                        Giữ nguyên khung câu, đổi phần trong ngoặc sang tình huống
+                        khác.
+                        <br />
+                        <br />
+                        QUAN TRỌNG: các cụm phải KHÁC NGHĨA nhau, không phải từ đồng
+                        nghĩa. &quot;a call / a review / a demo&quot; đúng — tình
+                        huống tiếng Việt chỉ được đúng một cái. &quot;help you /
+                        assist you / support you&quot; SAI — cùng nghĩa nên không
+                        tình huống nào phân biệt nổi, người học chỉ còn cách đoán.
+                        <br />
+                        <br />
+                        Nhóm từ đồng nghĩa thuộc về các THẺ riêng ở mức trang trọng
+                        khác nhau, không phải cụm của một chỗ trống.
+                        <br />
+                        <br />
+                        Cùng danh sách này hiện ở mục &quot;Thay thế&quot; khi người
+                        học bấm nút (i), dưới dạng câu đầy đủ đã thay cụm.
+                        <br />
+                        <br />
+                        Bỏ trống cũng được, chỉ là câu đó không có trong bài Rèn
+                        luyện và mục Thay thế.
+                      </>
+                    }
+                  />
+                  <div className="space-y-3">
+                    {draftSlots.map((slot, slotIndex) => (
+                      <FillerEditor
+                        key={slotIndex}
+                        slotText={slot.text}
+                        slotNumber={slotIndex + 1}
+                        totalSlots={draftSlots.length}
+                        rows={fillers[slotIndex] ?? []}
+                        onChange={(next) =>
+                          setFillers((prev) => {
+                            const copy = [...prev];
+                            // Lấp chỗ trống cho các slot đứng trước chưa nhập gì
+                            while (copy.length <= slotIndex) copy.push([]);
+                            copy[slotIndex] = next;
+                            return copy;
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {draftSlots.length === 0 && (
+                <Text type="secondary" className="block text-xs">
+                  Thay thế: câu chưa có phần trong [ ] nên chưa thêm được cụm
+                  thay thế.
+                </Text>
+              )}
             </div>
 
             <div>

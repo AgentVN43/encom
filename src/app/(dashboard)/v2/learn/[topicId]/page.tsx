@@ -1,16 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   getNewCards,
+  getSubstitutionFillers,
   getV2Cards,
   getV2Chunks,
   getV2Topic,
   markUnderstood,
+  type V2SubstitutionFiller,
   type V2Topic,
 } from "@/lib/v2/db";
+import { buildKnowledgeAlternatives } from "@/lib/v2/session";
 import { useSearchParams } from "next/navigation";
 import { REGISTER_LABEL, hasKnowledge } from "@/lib/v2/types";
 import type { V2Card, V2Chunk } from "@/lib/v2/types";
@@ -46,6 +49,8 @@ export default function V2LearnPage() {
   const [topic, setTopic] = useState<V2Topic | null>(null);
   const [cards, setCards] = useState<V2Card[]>([]);
   const [chunksByCard, setChunksByCard] = useState<Record<string, V2Chunk[]>>({});
+  /** Cụm thay thế (bài Rèn luyện) — dùng lại làm mục "Thay thế" của nút (i) */
+  const [fillers, setFillers] = useState<V2SubstitutionFiller[]>([]);
 
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -94,6 +99,15 @@ export default function V2LearnPage() {
         const grouped: Record<string, V2Chunk[]> = {};
         for (const ch of chunks) (grouped[ch.card_id] ??= []).push(ch);
         setChunksByCard(grouped);
+
+        // Cụm thay thế chỉ để làm giàu tấm Kiến thức — hỏng thì bỏ qua, không
+        // được chặn cả buổi học
+        const slotIds = chunks.filter((c) => c.kind === "slot").map((c) => c.id);
+        const fillerRows = await getSubstitutionFillers(slotIds).catch(
+          () => [] as V2SubstitutionFiller[]
+        );
+        if (cancelled) return;
+        setFillers(fillerRows);
       } catch (err: unknown) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Không tải được bài học");
@@ -108,6 +122,15 @@ export default function V2LearnPage() {
   }, [router, topicId, reviewOnly]);
 
   const current = cards[index];
+
+  /** Mục "Thay thế" của câu đang học — câu đầy đủ đã thay cụm */
+  const alternatives = useMemo(
+    () =>
+      current
+        ? buildKnowledgeAlternatives(chunksByCard[current.id] ?? [], fillers)
+        : [],
+    [current, chunksByCard, fillers]
+  );
 
   const speak = useCallback((text: string) => {
     speakText(text, "en-US");
@@ -291,7 +314,7 @@ export default function V2LearnPage() {
                 {/* Chỉ hiện sau khi lật: phần Thay thế là câu tiếng Anh, mở
                     trước khi lật là lộ đáp án. Câu chưa soạn kiến thức thì
                     ẩn hẳn, khỏi mở ra một tấm trống. */}
-                {hasKnowledge(current) && (
+                {hasKnowledge(current, alternatives.length) && (
                   <IconButton
                     icon={<Info size={20} strokeWidth={2.5} />}
                     label="Xem cách dùng và câu thay thế"
@@ -348,6 +371,7 @@ export default function V2LearnPage() {
 
       <KnowledgeSheet
         card={current}
+        alternatives={alternatives}
         open={knowledgeOpen}
         onClose={closeKnowledge}
         onSpeak={speak}

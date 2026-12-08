@@ -422,43 +422,50 @@ describe("mapParsedRowToCardInput", () => {
   });
 });
 
-describe("dòng kiến thức (Cách dùng / Thay thế)", () => {
+describe("dòng kiến thức (Cách dùng)", () => {
   const CARD = "Sorry, [my bad]! - Xin lỗi nhé! - thân mật";
 
-  it("gắn Cách dùng và Thay thế vào câu ngay phía trên", () => {
+  it("gắn Cách dùng vào câu ngay phía trên", () => {
     const res = parseV2ImportText(
-      `${CARD}\nCách dùng: Lỗi nhỏ, với người quen\nThay thế: My apologies!\nThay thế: Sorry about that!`,
+      `${CARD}\nCách dùng: Lỗi nhỏ, với người quen`,
       TOPICS,
       "t-sorry"
     );
     expect(res.valid).toHaveLength(1);
     expect(res.invalid).toHaveLength(0);
     expect(res.valid[0].usage_note).toBe("Lỗi nhỏ, với người quen");
-    expect(res.valid[0].alternatives).toEqual([
-      "My apologies!",
-      "Sorry about that!",
-    ]);
   });
 
-  it("nhận dấu > đầu dòng, bản không dấu và hoa thường", () => {
+  it("nhận dấu > đầu dòng, bản không dấu và hoa thường; nhiều dòng thì nối", () => {
     const res = parseV2ImportText(
-      `${CARD}\n> CACH DUNG: Dòng một\ncách dùng: Dòng hai\n>thay the: Oops!`,
+      `${CARD}\n> CACH DUNG: Dòng một\ncách dùng: Dòng hai`,
       TOPICS,
       "t-sorry"
     );
     expect(res.valid[0].usage_note).toBe("Dòng một\nDòng hai");
-    expect(res.valid[0].alternatives).toEqual(["Oops!"]);
   });
 
   it("đi chung với dòng cụm '+' theo thứ tự bất kỳ", () => {
     const res = parseV2ImportText(
-      `${CARD}\nThay thế: My apologies!\n+ my mistake = lỗi của mình`,
+      `${CARD}\nCách dùng: Với người quen\n+ my mistake = lỗi của mình`,
       TOPICS,
       "t-sorry"
     );
     expect(res.invalid).toHaveLength(0);
-    expect(res.valid[0].alternatives).toEqual(["My apologies!"]);
+    expect(res.valid[0].usage_note).toBe("Với người quen");
     expect(res.valid[0].fillers[0]).toHaveLength(1);
+  });
+
+  it("dòng 'Thay thế:' báo lỗi chỉ sang cú pháp '+', không thành câu rác", () => {
+    const res = parseV2ImportText(
+      `${CARD}\nThay thế: My apologies!`,
+      TOPICS,
+      "t-sorry"
+    );
+    expect(res.valid).toHaveLength(1);
+    expect(res.invalid).toHaveLength(1);
+    expect(res.invalid[0].isKnowledge).toBe(true);
+    expect(res.invalid[0].error).toContain("'+");
   });
 
   it("dòng kiến thức không có câu phía trên là lỗi", () => {
@@ -468,7 +475,7 @@ describe("dòng kiến thức (Cách dùng / Thay thế)", () => {
   });
 
   it("dòng kiến thức trống là lỗi", () => {
-    const res = parseV2ImportText(`${CARD}\nThay thế:   `, TOPICS, "t-sorry");
+    const res = parseV2ImportText(`${CARD}\nCách dùng:   `, TOPICS, "t-sorry");
     expect(res.invalid[0].error).toContain("trống");
     expect(res.valid).toHaveLength(1);
   });
@@ -483,23 +490,17 @@ describe("dòng kiến thức (Cách dùng / Thay thế)", () => {
     expect(res.valid[0].english_text).toBe("Note: it starts at 3");
   });
 
-  it("mapParsedRowToCardInput nối Thay thế thành nhiều dòng", () => {
-    const res = parseV2ImportText(
-      `${CARD}\nCách dùng: Với người quen\nThay thế: A\nThay thế: B`,
+  it("mapParsedRowToCardInput mang theo Cách dùng, câu không có thì chuỗi rỗng", () => {
+    const withNote = parseV2ImportText(
+      `${CARD}\nCách dùng: Với người quen`,
       TOPICS,
       "t-sorry"
     );
-    const input = mapParsedRowToCardInput(res.valid[0]);
-    expect(input.usage_note).toBe("Với người quen");
-    expect(input.alternatives).toBe("A\nB");
-  });
-
-  it("câu không có kiến thức thì ghi chuỗi rỗng", () => {
-    const input = mapParsedRowToCardInput(
-      parseV2ImportText(CARD, TOPICS, "t-sorry").valid[0]
+    expect(mapParsedRowToCardInput(withNote.valid[0]).usage_note).toBe(
+      "Với người quen"
     );
-    expect(input.usage_note).toBe("");
-    expect(input.alternatives).toBe("");
+    const without = parseV2ImportText(CARD, TOPICS, "t-sorry");
+    expect(mapParsedRowToCardInput(without.valid[0]).usage_note).toBe("");
   });
 });
 
