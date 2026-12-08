@@ -1,19 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
-import { getCategories, createCategory, updateCategory, deleteCategory } from "@/lib/db";
-import { DEFAULT_LANGUAGE } from "@/lib/types";
-import type { Category, Language } from "@/lib/types";
-import { LANGUAGE_NAME } from "@/lib/question";
+import { useAdminGuard } from "@/lib/useAdminGuard";
+import {
+  countCardsInCategory,
+  createV2Category,
+  deleteV2Category,
+  getV2Categories,
+  updateV2Category,
+  type V2Category,
+} from "@/lib/v2/db";
 import {
   Button,
   Card,
   Typography,
   Drawer,
   Input,
-  Select,
+  InputNumber,
   message,
   Spin,
   Popconfirm,
@@ -24,113 +27,134 @@ import { Screen } from "@/components/ui/Layout";
 
 const { Title, Text } = Typography;
 
-const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
-  { value: "en", label: LANGUAGE_NAME.en },
-  { value: "zh", label: LANGUAGE_NAME.zh },
-];
-
-export default function AdminCategoriesPage() {
-  const router = useRouter();
-  const [categories, setCategories] = useState<Category[]>([]);
+/**
+ * Lĩnh vực sống của v2 — mặc định Work / Life / Social.
+ *
+ * Gắn ở TỪNG CÂU và ĐA TRỊ (qua bảng nối), không gắn ở chủ đề: "Can we
+ * schedule a call?" vừa là Work vừa là Social, bắt chọn một là nhốt câu vào
+ * một hoàn cảnh và mất khả năng dùng lại.
+ *
+ * Vẫn để sửa được thay vì cố định ba giá trị, vì codebase còn dùng cho ngôn
+ * ngữ và lĩnh vực chuyên sâu khác — mỗi triển khai đặt bộ lĩnh vực riêng.
+ */
+export default function AdminV2CategoriesPage() {
+  const allowed = useAdminGuard();
+  const [items, setItems] = useState<V2Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editing, setEditing] = useState<Category | null>(null);
+  const [editing, setEditing] = useState<V2Category | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+  const [position, setPosition] = useState(0);
   const [saving, setSaving] = useState(false);
 
   async function loadData() {
     try {
-      const data = await getCategories();
-      setCategories(data);
+      setItems(await getV2Categories());
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi không xác định";
-      message.error("Lỗi tải dữ liệu: " + msg);
+      message.error(
+        "Lỗi tải dữ liệu: " +
+          (err instanceof Error ? err.message : "Lỗi không xác định")
+      );
     } finally {
       setLoading(false);
     }
   }
 
+  // Tải lần đầu phải nằm trong IIFE bất đồng bộ chứ không gọi thẳng loadData:
+  // gọi thẳng là đặt state đồng bộ ngay trong thân effect, gây render dây chuyền.
   useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        router.replace("/login?admin=true");
-        return;
+      try {
+        const data = await getV2Categories();
+        if (!cancelled) setItems(data);
+      } catch (err: unknown) {
+        if (!cancelled) {
+          message.error(
+            "Lỗi tải dữ liệu: " +
+              (err instanceof Error ? err.message : "Lỗi không xác định")
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", session.user.id)
-        .maybeSingle();
-      if (profile?.role !== "admin") {
-        message.error("Bạn không có quyền admin");
-        router.replace("/home");
-        return;
-      }
-      loadData();
     })();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [allowed]);
 
   const openCreate = () => {
     setEditing(null);
     setName("");
     setDescription("");
-    setLanguage(DEFAULT_LANGUAGE);
+    // Đặt cuối danh sách — lĩnh vực mới thường là bổ sung
+    setPosition(items.length);
     setDrawerOpen(true);
   };
 
-  const openEdit = (cat: Category) => {
-    setEditing(cat);
-    setName(cat.name);
-    setDescription(cat.description);
-    setLanguage(cat.language ?? DEFAULT_LANGUAGE);
+  const openEdit = (item: V2Category) => {
+    setEditing(item);
+    setName(item.name);
+    setDescription(item.description);
+    setPosition(item.position);
     setDrawerOpen(true);
   };
 
   const handleSave = async () => {
     if (!name.trim()) {
-      message.error("Vui lòng nhập tên categories");
+      message.error("Vui lòng nhập tên lĩnh vực");
       return;
     }
     setSaving(true);
     try {
+      const payload = {
+        name: name.trim(),
+        description: description.trim(),
+        position,
+      };
       if (editing) {
-        await updateCategory(editing.id, {
-          name: name.trim(),
-          description: description.trim(),
-          language,
-        });
-        message.success("Đã cập nhật categories");
+        await updateV2Category(editing.id, payload);
+        message.success("Đã cập nhật lĩnh vực");
       } else {
-        await createCategory(name.trim(), description.trim(), language);
-        message.success("Đã tạo categories mới");
+        await createV2Category(payload);
+        message.success("Đã tạo lĩnh vực mới");
       }
       setDrawerOpen(false);
       loadData();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi không xác định";
-      message.error("Lỗi: " + msg);
+      message.error(
+        "Lỗi: " + (err instanceof Error ? err.message : "Lỗi không xác định")
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (item: V2Category) => {
     try {
-      await deleteCategory(id);
-      message.success("Đã xóa categories");
+      // Cảnh báo chứ không chặn: xoá lĩnh vực KHÔNG mất câu, chỉ mất nhãn.
+      // Khác hẳn xoá chủ đề — cái đó mất cả câu lẫn tiến độ học viên.
+      const count = await countCardsInCategory(item.id);
+      await deleteV2Category(item.id);
+      message.success(
+        count > 0
+          ? `Đã xoá lĩnh vực — ${count} câu mất nhãn này nhưng vẫn học được`
+          : "Đã xoá lĩnh vực"
+      );
       loadData();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi không xác định";
-      message.error("Lỗi: " + msg);
+      message.error(
+        "Lỗi: " + (err instanceof Error ? err.message : "Lỗi không xác định")
+      );
     }
   };
 
-  if (loading) {
+  if (!allowed || loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Spin size="large" />
       </div>
     );
@@ -138,67 +162,68 @@ export default function AdminCategoriesPage() {
 
   return (
     <Screen className="py-4">
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex items-center justify-between">
         <div>
-          <Title level={4} className="mb-1">Quản lý Categories</Title>
-          <Text type="secondary">Nhóm lớn chứa các chủ đề học tập</Text>
+          <Title level={4} className="mb-1">
+            Lĩnh vực (v2)
+          </Title>
+          <Text type="secondary">
+            Work / Life / Social — gắn ở từng câu, một câu chọn được nhiều
+          </Text>
         </div>
         <Button
           type="primary"
           icon={<Plus size={18} />}
           onClick={openCreate}
-          className="rounded-xl min-h-[44px]"
+          className="min-h-[44px] rounded-blob"
         >
           Thêm
         </Button>
       </div>
 
-      {categories.length === 0 ? (
-        <Empty description="Chưa có categories nào" />
+      {items.length === 0 ? (
+        <Empty description="Chưa có lĩnh vực nào" />
       ) : (
         <div className="space-y-3">
-          {categories.map((cat) => (
-            <Card key={cat.id} className="rounded-2xl border-0 shadow-sm">
+          {items.map((item) => (
+            <Card key={item.id} className="rounded-card border-0 shadow-sm">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
-                    <FolderTree size={20} className="text-amber-600" />
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-blob bg-grape-soft">
+                    <FolderTree size={20} className="text-grape" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Text strong className="text-base">{cat.name}</Text>
-                      {cat.is_fallback && (
-                        <span className="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
-                          Mặc định
-                        </span>
-                      )}
-                    </div>
-                    <Text type="secondary" className="text-sm block">
-                      {LANGUAGE_NAME[cat.language ?? DEFAULT_LANGUAGE]}
+                  <div className="min-w-0">
+                    <Text strong className="text-base">
+                      {item.name}
                     </Text>
-                    {cat.description && (
-                      <Text type="secondary" className="text-xs">{cat.description}</Text>
+                    {item.description && (
+                      <Text type="secondary" className="block text-xs">
+                        {item.description}
+                      </Text>
                     )}
                   </div>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex shrink-0 gap-1">
                   <Button
                     type="text"
                     icon={<Edit2 size={16} />}
-                    onClick={() => openEdit(cat)}
-                    className="min-w-[44px] min-h-[44px]"
+                    onClick={() => openEdit(item)}
+                    className="min-h-[44px] min-w-[44px]"
                   />
-                  {!cat.is_fallback && (
-                    <Popconfirm
-                      title="Xóa categories này?"
-                      description="Chỉ xóa được khi bên trong không còn chủ đề nào"
-                      onConfirm={() => handleDelete(cat.id)}
-                      okText="Xóa"
-                      cancelText="Hủy"
-                    >
-                      <Button type="text" danger icon={<Trash2 size={16} />} className="min-w-[44px] min-h-[44px]" />
-                    </Popconfirm>
-                  )}
+                  <Popconfirm
+                    title="Xoá lĩnh vực này?"
+                    description="Câu vẫn còn nguyên, chỉ mất nhãn lĩnh vực này"
+                    onConfirm={() => handleDelete(item)}
+                    okText="Xoá"
+                    cancelText="Huỷ"
+                  >
+                    <Button
+                      type="text"
+                      danger
+                      icon={<Trash2 size={16} />}
+                      className="min-h-[44px] min-w-[44px]"
+                    />
+                  </Popconfirm>
                 </div>
               </div>
             </Card>
@@ -207,7 +232,7 @@ export default function AdminCategoriesPage() {
       )}
 
       <Drawer
-        title={editing ? "Sửa categories" : "Thêm categories mới"}
+        title={editing ? "Sửa lĩnh vực" : "Thêm lĩnh vực mới"}
         placement="bottom"
         onClose={() => setDrawerOpen(false)}
         open={drawerOpen}
@@ -218,48 +243,46 @@ export default function AdminCategoriesPage() {
             type="primary"
             loading={saving}
             onClick={handleSave}
-            className="rounded-xl"
+            className="rounded-blob"
           >
             {editing ? "Lưu" : "Tạo"}
           </Button>
         }
       >
         <div className="drawer-handle" />
-        <div className="max-w-lg mx-auto space-y-4">
+        <div className="mx-auto max-w-lg space-y-4">
           <div>
-            <Text className="block mb-1 font-medium">Ngôn ngữ</Text>
-            <Select
-              value={language}
-              onChange={(v: Language) => setLanguage(v)}
-              size="large"
-              className="w-full rounded-xl"
-              options={LANGUAGE_OPTIONS}
-            />
-            <Text type="secondary" className="block mt-1 text-xs">
-              Đáp án nhiễu chỉ lấy trong cùng ngôn ngữ, nên mỗi nhóm chỉ chứa
-              một thứ tiếng.
-              {editing && " Đổi ngôn ngữ sẽ đổi cho mọi chủ đề bên trong."}
-            </Text>
-          </div>
-          <div>
-            <Text className="block mb-1 font-medium">Tên categories</Text>
+            <Text className="mb-1 block font-medium">Tên lĩnh vực</Text>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="VD: Tiếng Anh tiểu học, Tiếng Trung giao tiếp..."
+              placeholder="VD: Work, Life, Social"
               size="large"
-              className="rounded-xl"
+              className="rounded-blob"
             />
           </div>
           <div>
-            <Text className="block mb-1 font-medium">Mô tả (không bắt buộc)</Text>
+            <Text className="mb-1 block font-medium">Mô tả (không bắt buộc)</Text>
             <Input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Mô tả ngắn"
               size="large"
-              className="rounded-xl"
+              className="rounded-blob"
             />
+          </div>
+          <div>
+            <Text className="mb-1 block font-medium">Thứ tự hiển thị</Text>
+            <InputNumber
+              value={position}
+              onChange={(v) => setPosition(v ?? 0)}
+              min={0}
+              size="large"
+              className="w-full rounded-blob"
+            />
+            <Text type="secondary" className="mt-1 block text-xs">
+              Số nhỏ hiện trước. Trùng số thì xếp theo tên.
+            </Text>
           </div>
         </div>
       </Drawer>
