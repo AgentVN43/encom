@@ -33,7 +33,13 @@ import {
   parseFillerBlock,
   parseV2ImportText,
 } from "@/lib/v2/import-cards";
-import { REGISTER_LABEL, REGISTER_ORDER } from "@/lib/v2/types";
+import {
+  REGISTER_LABEL,
+  REGISTER_ORDER,
+  hasKnowledge,
+  splitAlternatives,
+} from "@/lib/v2/types";
+import Link from "next/link";
 import type { V2Card, V2Chunk, V2Register } from "@/lib/v2/types";
 import {
   Button,
@@ -56,6 +62,7 @@ import {
   Upload,
   AlertCircle,
   AlertTriangle,
+  Info,
 } from "lucide-react";
 import { Screen } from "@/components/ui/Layout";
 import FieldLabel from "@/components/admin/FieldLabel";
@@ -75,7 +82,7 @@ const REGISTER_CHIP: Record<V2Register, string> = {
   informal: "bg-cloud-deep text-ink-soft",
 };
 
-export default function AdminV2CardsPage() {
+export default function AdminCardsPage() {
   const allowed = useAdminGuard();
   const [topics, setTopics] = useState<V2Topic[]>([]);
   const [topicId, setTopicId] = useState("");
@@ -93,6 +100,10 @@ export default function AdminV2CardsPage() {
   const [formTopicId, setFormTopicId] = useState("");
   const [register, setRegister] = useState<V2Register>("neutral");
   const [cardCategories, setCardCategoriesState] = useState<string[]>([]);
+  /** Kiến thức — người học mở bằng nút (i) ở màn Học */
+  const [usageNote, setUsageNote] = useState("");
+  /** "Thay thế" soạn dạng nhiều dòng, mỗi dòng một câu — đúng như lưu xuống */
+  const [alternativesText, setAlternativesText] = useState("");
   /**
    * Cụm thay thế cho từng mẩu `slot`, khoá theo VỊ TRÍ slot (0 = slot đầu).
    * Không khoá theo id chunk vì id đổi mỗi lần lưu — xem `replaceAllFillers`.
@@ -234,6 +245,8 @@ export default function AdminV2CardsPage() {
     setFormTopicId(topicId);
     setRegister("neutral");
     setCardCategoriesState([]);
+    setUsageNote("");
+    setAlternativesText("");
     setFillers([]);
     setPosition(cards.length);
     setDrawerOpen(true);
@@ -250,6 +263,8 @@ export default function AdminV2CardsPage() {
     setFormTopicId(card.topic_id);
     setRegister(card.register);
     setCardCategoriesState(catByCard[card.id] ?? []);
+    setUsageNote(card.usage_note ?? "");
+    setAlternativesText(splitAlternatives(card.alternatives).join("\n"));
     setPosition(card.position);
     setFillers([]);
     setDrawerOpen(true);
@@ -298,6 +313,9 @@ export default function AdminV2CardsPage() {
         // bản dễ lệch, mà lệch thì bài ôn chấm một đằng hiện một nẻo
         english_text: previewSentence,
         register,
+        usage_note: usageNote.trim(),
+        // Chuẩn hoá: bỏ dòng trống và khoảng trắng thừa trước khi lưu
+        alternatives: splitAlternatives(alternativesText).join("\n"),
         position,
       };
 
@@ -412,7 +430,7 @@ export default function AdminV2CardsPage() {
       <div className="mb-4 flex items-center justify-between">
         <div>
           <Title level={4} className="mb-1">
-            Câu mẫu (v2)
+            Câu mẫu
           </Title>
           <Text type="secondary">Mỗi thẻ là một câu, chia sẵn thành mẩu</Text>
         </div>
@@ -514,6 +532,12 @@ export default function AdminV2CardsPage() {
                             Chưa gắn lĩnh vực
                           </span>
                         )}
+                        {hasKnowledge(card) && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-grape-soft px-2 py-0.5 text-xs font-medium text-grape-dark">
+                            <Info size={12} />
+                            Có kiến thức
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -577,16 +601,22 @@ export default function AdminV2CardsPage() {
                   trắng hai bên:
                   <br />
                   <br />
-                  câu tiếng Anh - câu tiếng Việt - ngữ cảnh
+                  câu tiếng Anh - câu tiếng Việt - mức trang trọng
                   <br />
                   <br />
-                  Cột ngữ cảnh không bắt buộc, nhận cả tên tiếng Anh
-                  (meeting, email, call, chat) lẫn tiếng Việt (họp, email, gọi,
-                  nhắn tin), ngăn nhau bằng dấu phẩy.
+                  Cột mức không bắt buộc (mặc định trung tính), nhận trang
+                  trọng / trung tính / thân mật hoặc formal / neutral /
+                  informal.
                   <br />
                   <br />
-                  Câu tiếng Việt chứa dấu gạch ngang vẫn an toàn — chỉ cột cuối
-                  toàn tên ngữ cảnh hợp lệ mới bị tách ra.
+                  Dòng &ldquo;# Tên chức năng&rdquo; đổi chức năng cho các câu
+                  bên dưới. Chức năng chưa có thì phải tạo ở trang Chức năng
+                  giao tiếp trước.
+                  <br />
+                  <br />
+                  Ngay dưới mỗi câu có thể thêm: &ldquo;+ cụm = nghĩa&rdquo;
+                  (cụm thay thế cho bài Rèn luyện), &ldquo;Cách dùng: ...&rdquo;
+                  và &ldquo;Thay thế: ...&rdquo; (mỗi dòng một câu nói khác).
                 </>
               }
             />
@@ -635,6 +665,27 @@ export default function AdminV2CardsPage() {
                   </span>
                 )}
               </Text>
+
+              {/* Chức năng lạ báo riêng, gom một chỗ: admin cần biết phải tạo
+                  bổ sung chức năng nào, không phải dò từng dòng lỗi */}
+              {parsed.unknownTopics.length > 0 && (
+                <div className="rounded-blob border border-cherry-soft bg-white p-3 text-sm">
+                  <div className="flex items-start gap-2 text-cherry-dark">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    <span>
+                      Chưa có {parsed.unknownTopics.length} chức năng:{" "}
+                      <strong>{parsed.unknownTopics.join(", ")}</strong>. Câu
+                      dưới các chức năng này sẽ không được nhập.
+                    </span>
+                  </div>
+                  <Link
+                    href="/admin/topics"
+                    className="mt-2 inline-flex min-h-[44px] items-center font-medium text-grape-dark underline"
+                  >
+                    Tạo bổ sung ở trang Chức năng giao tiếp
+                  </Link>
+                </div>
+              )}
 
               {parsed.invalid.length > 0 && (
                 <div className="space-y-1">
@@ -705,6 +756,9 @@ export default function AdminV2CardsPage() {
                         {topics.find((t) => t.id === r.topic_id)?.name ?? "?"}
                         {r.fillers.flat().length > 0 &&
                           ` · ${r.fillers.flat().length} cụm thay thế`}
+                        {r.usage_note && " · có Cách dùng"}
+                        {r.alternatives.length > 0 &&
+                          ` · ${r.alternatives.length} câu Thay thế`}
                       </Text>
                     </div>
                   ))}
@@ -917,6 +971,41 @@ export default function AdminV2CardsPage() {
                 placeholder="Chọn một hoặc nhiều"
                 options={categories.map((c) => ({ value: c.id, label: c.name }))}
               />
+            </div>
+
+            <div className="space-y-4 rounded-blob border border-cloud-deep p-3">
+              <Text className="block text-sm font-medium">
+                <Info size={14} className="mr-1 inline align-[-2px]" />
+                Kiến thức — người học bấm nút (i) ở màn Học để xem
+              </Text>
+              <div>
+                <FieldLabel
+                  label="Cách dùng"
+                  hint="Khi nào nói câu này, với ai, sắc thái ra sao, lỗi hay gặp. Viết ngắn, đọc trên điện thoại. Bỏ trống thì nút (i) không hiện."
+                />
+                <Input.TextArea
+                  value={usageNote}
+                  onChange={(e) => setUsageNote(e.target.value)}
+                  placeholder="VD: Dùng với đồng nghiệp ngang cấp. Với cấp trên nên nói 'Would it be possible to…'"
+                  autoSize={{ minRows: 2, maxRows: 6 }}
+                  size="large"
+                  className="rounded-blob"
+                />
+              </div>
+              <div>
+                <FieldLabel
+                  label="Thay thế"
+                  hint="Cách nói khác cùng ý, MỖI DÒNG MỘT CÂU. Khác với 'Cụm thay thế' ở trên: cụm chỉ đổi phần trong ngoặc để luyện, còn đây là cả câu khác để người học biết thêm."
+                />
+                <Input.TextArea
+                  value={alternativesText}
+                  onChange={(e) => setAlternativesText(e.target.value)}
+                  placeholder={"Shall we set up a call next week?\nHow about a call next week?"}
+                  autoSize={{ minRows: 2, maxRows: 6 }}
+                  size="large"
+                  className="rounded-blob font-mono"
+                />
+              </div>
             </div>
 
             <div>

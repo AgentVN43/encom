@@ -14,7 +14,6 @@ import {
   X,
   Shield,
   Layers,
-  Newspaper,
   FolderTree,
   MessageSquareText,
   LogIn,
@@ -103,42 +102,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       path: "/admin/students",
       adminOnly: true,
     },
+    // Khu soạn nội dung chỉ còn v2 (học theo câu). Quản trị v1 đã gỡ; link
+    // cũ /admin/v2/* được chuyển hướng trong next.config.ts.
     {
-      label: "Quản Lý Danh Mục",
+      label: "Lĩnh Vực",
       icon: <FolderTree size={22} />,
       path: "/admin/categories",
       adminOnly: true,
     },
     {
-      label: "Quản Lý Chủ Đề",
+      label: "Chức Năng Giao Tiếp",
       icon: <Layers size={22} />,
       path: "/admin/topics",
       adminOnly: true,
     },
     {
-      label: "Quản Lý Thẻ",
-      icon: <Newspaper size={22} />,
-      path: "/admin/cards",
-      adminOnly: true,
-    },
-    // Khu v2 (người đi làm). Route tách riêng khỏi v1 để sau này gỡ v1 chỉ
-    // cần xoá thư mục, không phải bóc v2 ra khỏi từng form đang lẫn lộn.
-    {
-      label: "v2 · Lĩnh vực",
-      icon: <FolderTree size={22} />,
-      path: "/admin/v2/categories",
-      adminOnly: true,
-    },
-    {
-      label: "v2 · Chức Năng",
-      icon: <Layers size={22} />,
-      path: "/admin/v2/topics",
-      adminOnly: true,
-    },
-    {
-      label: "v2 · Câu Mẫu",
+      label: "Câu Mẫu",
       icon: <MessageSquareText size={22} />,
-      path: "/admin/v2/cards",
+      path: "/admin/cards",
       adminOnly: true,
     },
   ];

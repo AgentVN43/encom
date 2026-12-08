@@ -12,14 +12,15 @@ import {
   type V2Topic,
 } from "@/lib/v2/db";
 import { useSearchParams } from "next/navigation";
-import { REGISTER_LABEL } from "@/lib/v2/types";
+import { REGISTER_LABEL, hasKnowledge } from "@/lib/v2/types";
 import type { V2Card, V2Chunk } from "@/lib/v2/types";
 import { Screen, Loader, EmptyState } from "@/components/ui/Layout";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import Card from "@/components/ui/Card";
 import ProgressBar from "@/components/ui/ProgressBar";
-import { ArrowLeft, Eye, Volume2 } from "lucide-react";
+import KnowledgeSheet from "@/components/KnowledgeSheet";
+import { ArrowLeft, Eye, Info, Volume2 } from "lucide-react";
 import { cancelSpeech, speakText } from "@/lib/utils";
 
 /** Số câu mới mỗi lượt — học dồn quá nhiều thì ôn tập hôm sau vỡ trận */
@@ -50,6 +51,9 @@ export default function V2LearnPage() {
   const [revealed, setRevealed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  /** Tấm Kiến thức (Cách dùng / Thay thế) của câu đang học */
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const closeKnowledge = useCallback(() => setKnowledgeOpen(false), []);
 
   useEffect(() => cancelSpeech, []);
 
@@ -119,6 +123,7 @@ export default function V2LearnPage() {
       if (index < cards.length - 1) {
         setIndex((i) => i + 1);
         setRevealed(false);
+        setKnowledgeOpen(false);
       } else {
         setDone(true);
       }
@@ -139,6 +144,7 @@ export default function V2LearnPage() {
     if (index < cards.length - 1) {
       setIndex((i) => i + 1);
       setRevealed(false);
+      setKnowledgeOpen(false);
     } else {
       setDone(true);
     }
@@ -282,6 +288,17 @@ export default function V2LearnPage() {
                   label="Nghe phát âm"
                   onClick={() => speak(current.english_text)}
                 />
+                {/* Chỉ hiện sau khi lật: phần Thay thế là câu tiếng Anh, mở
+                    trước khi lật là lộ đáp án. Câu chưa soạn kiến thức thì
+                    ẩn hẳn, khỏi mở ra một tấm trống. */}
+                {hasKnowledge(current) && (
+                  <IconButton
+                    icon={<Info size={20} strokeWidth={2.5} />}
+                    label="Xem cách dùng và câu thay thế"
+                    tone="grape"
+                    onClick={() => setKnowledgeOpen(true)}
+                  />
+                )}
               </div>
 
               {/* Tô màu phân đoạn khung/chỗ thay được — tiếp xúc thụ động với
@@ -328,6 +345,13 @@ export default function V2LearnPage() {
           )}
         </Card>
       </Screen>
+
+      <KnowledgeSheet
+        card={current}
+        open={knowledgeOpen}
+        onClose={closeKnowledge}
+        onSpeak={speak}
+      />
 
       {revealed && (
         <div className="anim-pop-in fixed inset-x-0 bottom-0 z-40 border-t-2 border-cloud-deep bg-white pb-[max(1rem,var(--safe-bottom))] pt-4">

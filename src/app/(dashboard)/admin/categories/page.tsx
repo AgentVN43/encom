@@ -37,7 +37,7 @@ const { Title, Text } = Typography;
  * Vẫn để sửa được thay vì cố định ba giá trị, vì codebase còn dùng cho ngôn
  * ngữ và lĩnh vực chuyên sâu khác — mỗi triển khai đặt bộ lĩnh vực riêng.
  */
-export default function AdminV2CategoriesPage() {
+export default function AdminCategoriesPage() {
   const allowed = useAdminGuard();
   const [items, setItems] = useState<V2Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -165,7 +165,7 @@ export default function AdminV2CategoriesPage() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <Title level={4} className="mb-1">
-            Lĩnh vực (v2)
+            Lĩnh vực
           </Title>
           <Text type="secondary">
             Work / Life / Social — gắn ở từng câu, một câu chọn được nhiều

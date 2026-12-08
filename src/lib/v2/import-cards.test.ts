@@ -198,7 +198,7 @@ describe("dòng tiêu đề đổi chủ đề", () => {
   it("tên chủ đề không có thì báo lỗi ngay tại dòng tiêu đề", () => {
     const res = parse("# Không tồn tại\nSorry - Xin lỗi");
     expect(res.invalid[0].line).toBe(1);
-    expect(res.invalid[0].error).toContain("Không có chủ đề nào tên");
+    expect(res.invalid[0].error).toContain("chưa có");
   });
 
   it("tiêu đề sai KHÔNG đổ tiếp vào chủ đề trước đó", () => {
@@ -419,5 +419,103 @@ describe("mapParsedRowToCardInput", () => {
     const res = parseV2ImportText(CARD, TOPICS, "t-suggest");
     const input = mapParsedRowToCardInput(res.valid[0]);
     expect(input.fillers).toEqual([]);
+  });
+});
+
+describe("dòng kiến thức (Cách dùng / Thay thế)", () => {
+  const CARD = "Sorry, [my bad]! - Xin lỗi nhé! - thân mật";
+
+  it("gắn Cách dùng và Thay thế vào câu ngay phía trên", () => {
+    const res = parseV2ImportText(
+      `${CARD}\nCách dùng: Lỗi nhỏ, với người quen\nThay thế: My apologies!\nThay thế: Sorry about that!`,
+      TOPICS,
+      "t-sorry"
+    );
+    expect(res.valid).toHaveLength(1);
+    expect(res.invalid).toHaveLength(0);
+    expect(res.valid[0].usage_note).toBe("Lỗi nhỏ, với người quen");
+    expect(res.valid[0].alternatives).toEqual([
+      "My apologies!",
+      "Sorry about that!",
+    ]);
+  });
+
+  it("nhận dấu > đầu dòng, bản không dấu và hoa thường", () => {
+    const res = parseV2ImportText(
+      `${CARD}\n> CACH DUNG: Dòng một\ncách dùng: Dòng hai\n>thay the: Oops!`,
+      TOPICS,
+      "t-sorry"
+    );
+    expect(res.valid[0].usage_note).toBe("Dòng một\nDòng hai");
+    expect(res.valid[0].alternatives).toEqual(["Oops!"]);
+  });
+
+  it("đi chung với dòng cụm '+' theo thứ tự bất kỳ", () => {
+    const res = parseV2ImportText(
+      `${CARD}\nThay thế: My apologies!\n+ my mistake = lỗi của mình`,
+      TOPICS,
+      "t-sorry"
+    );
+    expect(res.invalid).toHaveLength(0);
+    expect(res.valid[0].alternatives).toEqual(["My apologies!"]);
+    expect(res.valid[0].fillers[0]).toHaveLength(1);
+  });
+
+  it("dòng kiến thức không có câu phía trên là lỗi", () => {
+    const res = parseV2ImportText("Cách dùng: lạc chỗ", TOPICS, "t-sorry");
+    expect(res.invalid).toHaveLength(1);
+    expect(res.invalid[0].isKnowledge).toBe(true);
+  });
+
+  it("dòng kiến thức trống là lỗi", () => {
+    const res = parseV2ImportText(`${CARD}\nThay thế:   `, TOPICS, "t-sorry");
+    expect(res.invalid[0].error).toContain("trống");
+    expect(res.valid).toHaveLength(1);
+  });
+
+  it("câu có dấu hai chấm nhưng nhãn lạ vẫn là câu bình thường", () => {
+    const res = parseV2ImportText(
+      "Note: it starts at 3 - Lưu ý: bắt đầu lúc 3 giờ",
+      TOPICS,
+      "t-sorry"
+    );
+    expect(res.valid).toHaveLength(1);
+    expect(res.valid[0].english_text).toBe("Note: it starts at 3");
+  });
+
+  it("mapParsedRowToCardInput nối Thay thế thành nhiều dòng", () => {
+    const res = parseV2ImportText(
+      `${CARD}\nCách dùng: Với người quen\nThay thế: A\nThay thế: B`,
+      TOPICS,
+      "t-sorry"
+    );
+    const input = mapParsedRowToCardInput(res.valid[0]);
+    expect(input.usage_note).toBe("Với người quen");
+    expect(input.alternatives).toBe("A\nB");
+  });
+
+  it("câu không có kiến thức thì ghi chuỗi rỗng", () => {
+    const input = mapParsedRowToCardInput(
+      parseV2ImportText(CARD, TOPICS, "t-sorry").valid[0]
+    );
+    expect(input.usage_note).toBe("");
+    expect(input.alternatives).toBe("");
+  });
+});
+
+describe("chức năng chưa có", () => {
+  it("gom tên chức năng lạ, không trùng lặp, để admin tạo bổ sung", () => {
+    const res = parseV2ImportText(
+      "# Negotiate\nA - Câu A\n# negotiate\nB - Câu B\n# Xin lỗi\nC - Câu C\n# Complain\nD - Câu D",
+      TOPICS
+    );
+    expect(res.unknownTopics).toEqual(["Negotiate", "Complain"]);
+    // Câu dưới chức năng lạ không được lặng lẽ đổ vào chức năng khác
+    expect(res.valid.map((r) => r.vietnamese_text)).toEqual(["Câu C"]);
+  });
+
+  it("mọi chức năng đều có thì danh sách rỗng", () => {
+    const res = parseV2ImportText("# Xin lỗi\nA - Câu A", TOPICS);
+    expect(res.unknownTopics).toEqual([]);
   });
 });

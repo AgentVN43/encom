@@ -12,6 +12,8 @@ import type { DraftFiller, V2CardWithChunks } from "./db";
  *   # Xin lỗi                          ← đổi chủ đề cho các dòng bên dưới
  *   Sorry, [my bad]! - Xin lỗi nhé! - thân mật
  *   + my mistake = lỗi của mình       ← cụm thay thế cho câu ngay phía trên
+ *   Cách dùng: Dùng với người quen     ← kiến thức cho câu ngay phía trên
+ *   Thay thế: My apologies!            ← cách nói khác, mỗi dòng một câu
  *   └── tiếng Anh, ngoặc vuông  └── tiếng Việt  └── mức trang trọng
  *                                                 (không bắt buộc)
  *
@@ -35,6 +37,32 @@ const SEPARATOR = /\s+-\s+/;
  * cột, mà nghĩa tiếng Việt của cụm cũng có thể chứa gạch ngang.
  */
 const FILLER_LINE = /^\+\s*(\d*)\s*(.*)$/;
+
+/**
+ * Dòng kiến thức: nhãn rồi dấu hai chấm, dấu `>` đầu dòng tuỳ chọn.
+ *
+ *   Cách dùng: Dùng khi nhắc lịch với đồng nghiệp ngang cấp
+ *   > Thay thế: Shall we set up a call?
+ *
+ * Nhận diện bằng NHÃN chứ không bằng ký hiệu riêng như `+`: người soạn gõ đúng
+ * chữ đang thấy trên form nên không phải nhớ thêm cú pháp. Câu tiếng Anh không
+ * bao giờ mở đầu bằng "Cách dùng:" nên không có chỗ nhầm với dòng câu.
+ */
+const KNOWLEDGE_LINE = /^>?\s*([^:：]{2,20})\s*[:：]\s*(.*)$/;
+
+type KnowledgeField = "usage_note" | "alternatives";
+
+/** Nhãn chấp nhận được, cả có dấu, không dấu lẫn tiếng Anh */
+const KNOWLEDGE_LABELS: Record<string, KnowledgeField> = {
+  "cách dùng": "usage_note",
+  "cach dung": "usage_note",
+  usage: "usage_note",
+  "thay thế": "alternatives",
+  "thay the": "alternatives",
+  alternative: "alternatives",
+  alternatives: "alternatives",
+  alt: "alternatives",
+};
 
 /** Mức mặc định khi dòng nhập không ghi — phần lớn câu là trung tính */
 const DEFAULT_REGISTER: V2Register = "neutral";
@@ -67,6 +95,8 @@ export interface ParsedV2Row {
   isHeader?: boolean;
   /** Dòng cụm '+' — không phải câu, chỉ bổ sung cho câu phía trên */
   isFiller?: boolean;
+  /** Dòng kiến thức (Cách dùng / Thay thế) — bổ sung cho câu phía trên */
+  isKnowledge?: boolean;
   /**
    * Cụm thay thế cho từng chỗ trống, khoá theo VỊ TRÍ chỗ trống
    * (`fillers[0]` là cụm cho chỗ trống đầu tiên của câu).
@@ -79,6 +109,10 @@ export interface ParsedV2Row {
   english_text: string;
   chunks: DraftChunk[];
   register: V2Register;
+  /** Kiến thức "Cách dùng" — nhiều dòng thì nối bằng xuống dòng */
+  usage_note: string;
+  /** Kiến thức "Thay thế" — mỗi phần tử một câu */
+  alternatives: string[];
   /** Dòng không dùng được, kèm lý do */
   error?: string;
   /** Dòng vẫn nhập được nhưng có chỗ đáng ngờ */
@@ -89,6 +123,11 @@ export interface ParseV2Result {
   rows: ParsedV2Row[];
   valid: ParsedV2Row[];
   invalid: ParsedV2Row[];
+  /**
+   * Tên chức năng ở dòng '#' mà DB chưa có. Gom riêng để admin thấy ngay cần
+   * tạo bổ sung chức năng nào, thay vì dò từng dòng lỗi.
+   */
+  unknownTopics: string[];
 }
 
 export const IMPORT_PLACEHOLDER =
@@ -99,13 +138,17 @@ export const IMPORT_PLACEHOLDER =
   "# Xin lỗi\n" +
   "Sorry, [my bad]! - Xin lỗi nhé! - thân mật\n" +
   "+ my mistake = lỗi của mình\n" +
-  "+ my fault = tại mình";
+  "+ my fault = tại mình\n" +
+  "Cách dùng: Lỗi nhỏ, với người quen. Lỗi lớn hoặc với cấp trên thì dùng câu trang trọng hơn.\n" +
+  "Thay thế: My apologies!\n" +
+  "Thay thế: Sorry about that!";
 
 export const IMPORT_HINT =
   "Mỗi dòng một câu: câu tiếng Anh - câu tiếng Việt - mức trang trọng " +
   "(không bắt buộc, mặc định trung tính). Dòng '# Tên chủ đề' đổi chủ đề cho " +
   "các dòng bên dưới. Đặt trong [ ] phần đổi được, rồi thêm dòng " +
-  "'+ cụm tiếng Anh = nghĩa' cho bài Rèn luyện.";
+  "'+ cụm tiếng Anh = nghĩa' cho bài Rèn luyện. Kiến thức cho câu phía " +
+  "trên: dòng 'Cách dùng: ...' và 'Thay thế: ...' (mỗi dòng một câu).";
 
 /**
  * Cột cuối có phải mức trang trọng không.
@@ -197,32 +240,90 @@ function parseLine(raw: string, line: number): ParsedV2Row {
     english_text,
     chunks,
     register,
+    usage_note: "",
+    alternatives: [],
     fillers: [],
     error,
     warning,
   };
 }
 
-/** Dòng chỉ dẫn (# hoặc +) bị hỏng — giữ lại để báo đúng số dòng cho admin */
+/** Dòng chỉ dẫn (#, + hoặc kiến thức) bị hỏng — giữ lại để báo đúng số dòng */
 function directiveError(
   line: number,
   raw: string,
   error: string,
-  kind: "header" | "filler"
+  kind: "header" | "filler" | "knowledge"
 ): ParsedV2Row {
   return {
     line,
     raw,
     isHeader: kind === "header",
     isFiller: kind === "filler",
+    isKnowledge: kind === "knowledge",
     topic_id: "",
     vietnamese_text: "",
     english_text: "",
     chunks: [],
     register: DEFAULT_REGISTER,
+    usage_note: "",
+    alternatives: [],
     fillers: [],
     error,
   };
+}
+
+/** Câu gần nhất phía trên, bỏ qua các dòng chỉ dẫn */
+function lastSentence(rows: ParsedV2Row[]): ParsedV2Row | undefined {
+  return [...rows]
+    .reverse()
+    .find((r) => !r.isHeader && !r.isFiller && !r.isKnowledge);
+}
+
+/** Nhãn đầu dòng có phải một trường kiến thức không */
+function readKnowledgeLabel(label: string): KnowledgeField | null {
+  return KNOWLEDGE_LABELS[label.trim().toLowerCase()] ?? null;
+}
+
+/**
+ * Đọc một dòng kiến thức và gắn vào câu ngay phía trên.
+ *
+ * Giống dòng cụm: thành công thì không sinh dòng nào, hỏng thì trả về một dòng
+ * lỗi để báo đúng số dòng.
+ */
+function readKnowledgeLine(
+  field: KnowledgeField,
+  value: string,
+  raw: string,
+  line: number,
+  rows: ParsedV2Row[]
+): ParsedV2Row[] {
+  const fail = (msg: string) => [directiveError(line, raw, msg, "knowledge")];
+
+  const target = lastSentence(rows);
+  if (!target) return fail("Dòng kiến thức phải nằm ngay dưới một câu");
+  if (target.error) {
+    return fail("Câu phía trên đang lỗi nên chưa gắn được kiến thức");
+  }
+
+  const text = value.trim();
+  if (!text) {
+    return fail(
+      field === "usage_note"
+        ? "Dòng 'Cách dùng:' đang trống"
+        : "Dòng 'Thay thế:' đang trống"
+    );
+  }
+
+  if (field === "usage_note") {
+    // Nhiều dòng "Cách dùng" thì nối lại, giữ xuống dòng như người soạn viết
+    target.usage_note = target.usage_note
+      ? `${target.usage_note}\n${text}`
+      : text;
+  } else {
+    target.alternatives.push(text);
+  }
+  return [];
 }
 
 /**
@@ -308,10 +409,7 @@ function readFillerLine(
 ): ParsedV2Row[] {
   const fail = (msg: string) => [directiveError(line, raw, msg, "filler")];
 
-  // Câu gần nhất phía trên, bỏ qua các dòng chỉ dẫn
-  const target = [...rows]
-    .reverse()
-    .find((r) => !r.isHeader && !r.isFiller);
+  const target = lastSentence(rows);
   if (!target) {
     return fail("Dòng cụm phải nằm ngay dưới một câu");
   }
@@ -357,6 +455,7 @@ export function parseV2ImportText(
   defaultTopicId = ""
 ): ParseV2Result {
   const rows: ParsedV2Row[] = [];
+  const unknownTopics: string[] = [];
   let currentTopicId = defaultTopicId;
 
   text.split(/\r?\n/).forEach((raw, i) => {
@@ -384,11 +483,16 @@ export function parseV2ImportText(
         );
       } else if (!found) {
         currentTopicId = "";
+        if (
+          !unknownTopics.some((n) => n.toLowerCase() === name.toLowerCase())
+        ) {
+          unknownTopics.push(name);
+        }
         rows.push(
           directiveError(
             line,
             trimmed,
-            `Không có chủ đề nào tên "${name}"`,
+            `Chức năng "${name}" chưa có — tạo bổ sung ở trang Chức năng giao tiếp rồi nhập lại`,
             "header"
           )
         );
@@ -401,6 +505,15 @@ export function parseV2ImportText(
     const filler = FILLER_LINE.exec(trimmed);
     if (filler) {
       rows.push(...readFillerLine(filler, trimmed, line, rows));
+      return;
+    }
+
+    const knowledge = KNOWLEDGE_LINE.exec(trimmed);
+    const field = knowledge ? readKnowledgeLabel(knowledge[1]) : null;
+    if (knowledge && field) {
+      rows.push(
+        ...readKnowledgeLine(field, knowledge[2] ?? "", trimmed, line, rows)
+      );
       return;
     }
 
@@ -428,9 +541,12 @@ export function parseV2ImportText(
 
   return {
     rows,
-    // Dòng chỉ dẫn (# và +) không phải câu nên không tính vào số sẽ nhập
-    valid: rows.filter((r) => !r.error && !r.isHeader && !r.isFiller),
+    // Dòng chỉ dẫn (#, + và kiến thức) không phải câu nên không tính vào số sẽ nhập
+    valid: rows.filter(
+      (r) => !r.error && !r.isHeader && !r.isFiller && !r.isKnowledge
+    ),
     invalid: rows.filter((r) => r.error),
+    unknownTopics,
   };
 }
 
@@ -447,6 +563,8 @@ export function mapParsedRowToCardInput(row: ParsedV2Row): V2CardWithChunks {
     vietnamese_text: row.vietnamese_text,
     english_text: row.english_text,
     register: row.register,
+    usage_note: row.usage_note,
+    alternatives: row.alternatives.join("\n"),
     chunks: row.chunks,
     fillers: row.fillers,
   };

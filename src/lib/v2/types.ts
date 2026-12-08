@@ -50,9 +50,41 @@ export interface V2Card {
   english_text: string;
   pronunciation_audio_url: string;
   register: V2Register;
+  /**
+   * "Cách dùng" — khi nào nói, với ai, lưu ý gì. Người học tự mở xem bằng nút
+   * (i) ở màn Học; chuỗi rỗng = chưa soạn. Cột thêm ở migration 0003.
+   */
+  usage_note: string;
+  /**
+   * "Thay thế" — cách nói khác cùng ý, MỖI DÒNG MỘT CÂU. Khác hẳn cụm thay thế
+   * (`v2_substitution_fillers`): cái đó đổi một chỗ trống để luyện, còn đây là
+   * cả câu khác để người học biết thêm. Tách dòng bằng `splitAlternatives`.
+   */
+  alternatives: string;
   position: number;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * Tách cột `alternatives` thành danh sách câu, bỏ dòng trống và khoảng trắng
+ * thừa. Câu cũ (trước migration 0003) có thể chưa có cột → coi như rỗng.
+ */
+export function splitAlternatives(value: string | null | undefined): string[] {
+  return (value ?? "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Câu có phần kiến thức nào để mở không — không có thì ẩn nút (i) */
+export function hasKnowledge(
+  card: Pick<V2Card, "usage_note" | "alternatives">
+): boolean {
+  return (
+    (card.usage_note ?? "").trim() !== "" ||
+    splitAlternatives(card.alternatives).length > 0
+  );
 }
 
 /**

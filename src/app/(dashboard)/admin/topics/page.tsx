@@ -34,7 +34,7 @@ const { Title, Text } = Typography;
  * câu. Lĩnh vực còn đa trị. Gắn ở cấp chủ đề là nhốt mọi câu bên trong vào
  * một hoàn cảnh, đúng thứ mô hình ma trận sinh ra để tránh.
  */
-export default function AdminV2TopicsPage() {
+export default function AdminTopicsPage() {
   const allowed = useAdminGuard();
   const [topics, setTopics] = useState<V2Topic[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,7 +162,7 @@ export default function AdminV2TopicsPage() {
       <div className="mb-4 flex items-center justify-between">
         <div>
           <Title level={4} className="mb-1">
-            Chức năng giao tiếp (v2)
+            Chức năng giao tiếp
           </Title>
           <Text type="secondary">
             Mỗi chủ đề là một chức năng: Gợi ý, Đề nghị, Làm rõ...

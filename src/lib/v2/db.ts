@@ -691,6 +691,10 @@ export interface V2CardWithChunks {
   vietnamese_text: string;
   english_text: string;
   register: V2Register;
+  /** Kiến thức "Cách dùng" — bỏ trống thì ghi chuỗi rỗng */
+  usage_note?: string;
+  /** Kiến thức "Thay thế" — mỗi dòng một câu */
+  alternatives?: string;
   chunks: Pick<V2Chunk, "text" | "kind">[];
   /** Cụm thay thế theo VỊ TRÍ chỗ trống — `[0]` là chỗ trống đầu tiên */
   fillers?: DraftFiller[][];
@@ -726,6 +730,8 @@ export async function createV2CardsWithChunks(
     vietnamese_text: r.vietnamese_text,
     english_text: r.english_text,
     register: r.register,
+    usage_note: r.usage_note ?? "",
+    alternatives: r.alternatives ?? "",
     position: startPosition + i,
   }));
 
