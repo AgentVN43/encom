@@ -33,6 +33,13 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# dự án dùng npm (package-lock.json); chặn lock của trình quản lý khác để Vercel không nhận nhầm
+pnpm-lock.yaml
+pnpm-workspace.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
