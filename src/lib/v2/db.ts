@@ -693,6 +693,11 @@ export interface V2CardWithChunks {
   register: V2Register;
   /** Kiến thức "Cách dùng" — bỏ trống thì ghi chuỗi rỗng */
   usage_note?: string;
+  /**
+   * Lĩnh vực riêng của câu này (nhãn DOMAIN khi nhập). Bỏ trống (`undefined`)
+   * thì nhận lĩnh vực chung của cả loạt; mảng rỗng là "không gắn lĩnh vực nào".
+   */
+  category_ids?: string[];
   chunks: Pick<V2Chunk, "text" | "kind">[];
   /** Cụm thay thế theo VỊ TRÍ chỗ trống — `[0]` là chỗ trống đầu tiên */
   fillers?: DraftFiller[][];
@@ -717,7 +722,7 @@ export async function createV2CardsWithChunks(
   topicId: string,
   rows: V2CardWithChunks[],
   startPosition = 0,
-  /** Lĩnh vực gán cho CẢ loạt — một lần nhập thường cùng một lĩnh vực */
+  /** Lĩnh vực mặc định cho câu KHÔNG ghi DOMAIN riêng */
   categoryIds: string[] = []
 ) {
   if (rows.length === 0) return 0;
@@ -735,10 +740,14 @@ export async function createV2CardsWithChunks(
   const { error: cardError } = await supabase.from("v2_cards").insert(cards);
   if (cardError) throw cardError;
 
-  if (categoryIds.length > 0) {
-    const links = cards.flatMap((c) =>
-      categoryIds.map((id) => ({ card_id: c.id, category_id: id }))
-    );
+  // Câu ghi DOMAIN riêng thì dùng của nó, không thì nhận lĩnh vực của cả loạt
+  const links = cards.flatMap((c, i) =>
+    [...new Set(rows[i].category_ids ?? categoryIds)].map((id) => ({
+      card_id: c.id,
+      category_id: id,
+    }))
+  );
+  if (links.length > 0) {
     const { error: linkError } = await supabase
       .from("v2_card_categories")
       .insert(links);

@@ -119,8 +119,8 @@ export default function AdminCardsPage() {
 
   /** Phân tích lại mỗi lần gõ — admin thấy lỗi ngay thay vì sau khi bấm Nhập */
   const parsed = useMemo(
-    () => parseV2ImportText(importText, topics, topicId),
-    [importText, topics, topicId]
+    () => parseV2ImportText(importText, topics, topicId, categories),
+    [importText, topics, topicId, categories]
   );
   const warned = useMemo(
     () => parsed.valid.filter((r) => r.warning),
@@ -631,8 +631,8 @@ export default function AdminCardsPage() {
 
           <div>
             <FieldLabel
-              label="Lĩnh vực cho cả loạt"
-              hint="Gán cho MỌI câu trong lần nhập này. Lĩnh vực không nằm trong dòng nhập vì một loạt gần như luôn cùng lĩnh vực; câu nào khác thì sửa lại sau trong danh sách."
+              label="Lĩnh vực mặc định"
+              hint="Chỉ gán cho câu KHÔNG ghi 'DOMAIN: ...'. Câu có DOMAIN (dòng riêng hoặc nối cuối dòng) dùng đúng lĩnh vực của nó, bỏ qua ô này."
             />
             <Select
               mode="multiple"
@@ -661,6 +661,22 @@ export default function AdminCardsPage() {
 
               {/* Chức năng lạ báo riêng, gom một chỗ: admin cần biết phải tạo
                   bổ sung chức năng nào, không phải dò từng dòng lỗi */}
+              {/* Lĩnh vực lạ không chặn câu — chỉ báo để tạo thêm hoặc sửa tên */}
+              {parsed.unknownCategories.length > 0 && (
+                <div className="flex items-start gap-2 rounded-blob border border-sun-soft bg-white p-3 text-sm text-sun-dark">
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                  <span>
+                    Chưa có lĩnh vực:{" "}
+                    <strong>{parsed.unknownCategories.join(", ")}</strong>. Câu
+                    vẫn nhập nhưng không gắn lĩnh vực đó — tạo ở trang{" "}
+                    <Link href="/admin/categories" className="font-medium underline">
+                      Lĩnh vực
+                    </Link>{" "}
+                    rồi nhập lại nếu cần.
+                  </span>
+                </div>
+              )}
+
               {parsed.unknownTopics.length > 0 && (
                 <div className="rounded-blob border border-cherry-soft bg-white p-3 text-sm">
                   <div className="flex items-start gap-2 text-cherry-dark">
@@ -750,6 +766,24 @@ export default function AdminCardsPage() {
                         {r.fillers.flat().length > 0 &&
                           ` · ${r.fillers.flat().length} cụm thay thế`}
                         {r.usage_note && " · có Cách dùng"}
+                        {" · "}
+                        {r.category_ids
+                          ? r.category_ids.length > 0
+                            ? r.category_ids
+                                .map(
+                                  (id) =>
+                                    categories.find((c) => c.id === id)?.name ?? "?"
+                                )
+                                .join(", ")
+                            : "không lĩnh vực"
+                          : importCategories.length > 0
+                            ? `${importCategories
+                                .map(
+                                  (id) =>
+                                    categories.find((c) => c.id === id)?.name ?? "?"
+                                )
+                                .join(", ")} (mặc định)`
+                            : "chưa có lĩnh vực"}
                       </Text>
                     </div>
                   ))}

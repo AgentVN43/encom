@@ -520,3 +520,97 @@ describe("chức năng chưa có", () => {
     expect(res.unknownTopics).toEqual([]);
   });
 });
+
+describe("nhãn nối cùng dòng (Cách dùng / DOMAIN)", () => {
+  const CATS = [
+    { id: "c-work", name: "Work" },
+    { id: "c-life", name: "Life" },
+    { id: "c-social", name: "Social" },
+  ];
+  const TOPICS_OPEN = [{ id: "t-open", name: "Open" }];
+  const parse = (text: string) =>
+    parseV2ImportText(text, TOPICS_OPEN, "", CATS);
+
+  it("khối AI gộp hết vào dòng '+' cuối — Cách dùng và DOMAIN không lọt vào nghĩa", () => {
+    // Đúng khối người soạn đã dán khiến Cách dùng bị nuốt vào nghĩa của cụm
+    const res = parse(
+      [
+        "#Open",
+        "I would like to begin with [a brief update]. - Tôi xin bắt đầu bằng một bản cập nhật ngắn gọn. - trang trọng",
+        "+ a project overview = một bản tổng quan dự án",
+        '+ the latest figures = những số liệu mới nhất - Cách dùng: Dùng với lãnh đạo, khách hàng hoặc đối tác trong cuộc họp chính thức. "I would like to begin" trang trọng hơn "Let me start". - DOMAIN: Work',
+      ].join("\n")
+    );
+    expect(res.invalid).toEqual([]);
+    const row = res.valid[0];
+    expect(row.register).toBe("formal");
+    expect(row.fillers[0]).toEqual([
+      { filler_text: "a project overview", filler_vi: "một bản tổng quan dự án" },
+      { filler_text: "the latest figures", filler_vi: "những số liệu mới nhất" },
+    ]);
+    expect(row.usage_note).toBe(
+      'Dùng với lãnh đạo, khách hàng hoặc đối tác trong cuộc họp chính thức. "I would like to begin" trang trọng hơn "Let me start".'
+    );
+    expect(row.category_ids).toEqual(["c-work"]);
+    expect(row.warning).toBeUndefined();
+  });
+
+  it("nối vào cuối dòng câu: mức trang trọng vẫn đọc đúng", () => {
+    const res = parse(
+      "# Open\nLet me start with [a recap]. - Mình bắt đầu bằng phần tóm tắt nhé. - trung tính - Cách dùng: Họp nội bộ. - DOMAIN: Work, Social"
+    );
+    const row = res.valid[0];
+    expect(row.vietnamese_text).toBe("Mình bắt đầu bằng phần tóm tắt nhé.");
+    expect(row.register).toBe("neutral");
+    expect(row.usage_note).toBe("Họp nội bộ.");
+    expect(row.category_ids).toEqual(["c-work", "c-social"]);
+  });
+
+  it("Cách dùng chứa ' - ' vẫn giữ nguyên tới nhãn kế tiếp", () => {
+    const res = parse(
+      "# Open\nHi [all] - Chào mọi người - Cách dùng: Mở đầu họp - nhóm nhỏ - DOMAIN: Work"
+    );
+    expect(res.valid[0].usage_note).toBe("Mở đầu họp - nhóm nhỏ");
+    expect(res.valid[0].category_ids).toEqual(["c-work"]);
+  });
+
+  it("DOMAIN dòng riêng gắn cho câu ngay phía trên, nhận '/' và hoa thường", () => {
+    const res = parse("# Open\nA - Câu A\nDOMAIN: work / LIFE\nB - Câu B");
+    expect(res.valid[0].category_ids).toEqual(["c-work", "c-life"]);
+    // Câu không ghi DOMAIN để undefined — sẽ nhận lĩnh vực mặc định của loạt
+    expect(res.valid[1].category_ids).toBeUndefined();
+    expect(mapParsedRowToCardInput(res.valid[1]).category_ids).toBeUndefined();
+  });
+
+  it("nhận nhãn 'Lĩnh vực:' tiếng Việt", () => {
+    const res = parse("# Open\nA - Câu A - Lĩnh vực: Social");
+    expect(res.valid[0].category_ids).toEqual(["c-social"]);
+  });
+
+  it("lĩnh vực lạ: câu vẫn nhập, cảnh báo và gom tên", () => {
+    const res = parse("# Open\nA - Câu A - DOMAIN: Work, Office\nB - Câu B - DOMAIN: office");
+    expect(res.valid).toHaveLength(2);
+    expect(res.valid[0].category_ids).toEqual(["c-work"]);
+    expect(res.valid[0].warning).toContain("Office");
+    // Toàn tên lạ: KHÔNG rơi về lĩnh vực mặc định
+    expect(res.valid[1].category_ids).toEqual([]);
+    expect(res.unknownCategories).toEqual(["Office"]);
+  });
+
+  it("nhãn trên dòng tiêu đề là lỗi, nhưng tiêu đề vẫn có hiệu lực", () => {
+    const res = parse("# Open - DOMAIN: Work\nA - Câu A");
+    expect(res.invalid).toHaveLength(1);
+    expect(res.valid[0].topic_id).toBe("t-open");
+  });
+
+  it("thiếu ' - ' trước nhãn: cảnh báo thay vì im lặng", () => {
+    const res = parse("# Open\nHi [all] - Chào\n+ team = cả nhóm Cách dùng: abc");
+    expect(res.valid[0].warning).toContain("lọt vào nghĩa");
+  });
+
+  it("câu có dấu hai chấm với nhãn lạ không bị cắt", () => {
+    const res = parse("# Open\nAgenda: [budget] - Chương trình: ngân sách");
+    expect(res.valid[0].english_text).toBe("Agenda: budget");
+    expect(res.valid[0].vietnamese_text).toBe("Chương trình: ngân sách");
+  });
+});
